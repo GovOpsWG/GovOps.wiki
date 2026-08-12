@@ -135,4 +135,4 @@ There is no policy language, no evaluation API, and no enforcement semantics her
 
 ## Request for review
 
-Requesting review from the steering committee: Mike Schwartz, Rohit Khare, Vidyaa Ganesh (on the metrics dependencies: does the instrumentation contract here give the 16-field template everything it needs?), and Debayan Basu (on the architecture dependencies: is the review and challenge linkage consistent with the runtime authorization context?). Comments via issues or PR please. I will iterate weekly until v0.2.
+Requesting review from the steering committee: Mike Schwartz, Rohit Khare, Vidyaa Ganesh, and Debayan Basu (on the architecture dependencies: is the review and challenge linkage consistent with the runtime authorization context?). Comments via issues or PR please. I will iterate weekly until v0.2.
