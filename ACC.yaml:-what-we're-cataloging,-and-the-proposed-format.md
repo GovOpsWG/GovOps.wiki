@@ -1,4 +1,3 @@
-*Draft v0.1 for review. Dinesh Rajasekharan, editor, ACC.yaml workstream.*
 *Status: DRAFT. Requesting steering committee and community review.*
 
 ## Purpose
