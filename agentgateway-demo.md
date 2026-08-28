@@ -69,10 +69,10 @@ authorization: action + resource → outcome
     External GovOps Consumer
            /          \
           /            \
-    ACC.yaml        Unmapped
-    lookup          candidates
-          \            /
-           └─────┬────┘
+    ACC.yaml       Unmapped
+    lookup        candidates
+          \          /
+          └─────┬────┘
                  ↓
          Enriched Events
        (governance context)
