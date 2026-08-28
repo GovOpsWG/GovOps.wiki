@@ -2,27 +2,49 @@
 
 ## Overview
 
-This design integrates GovOps' capability framework into AgentGateway by making AgentGateway's **own runtime decisions** observable to governance systems in real-time. The kernel interface exposes a stream of events representing what AgentGateway itself decides and does—routing decisions, authorization decisions, resource access, and capability invocations—enabling governance systems to monitor AgentGateway's behavior as it happens.
+This design integrates GovOps' Authorization Capability Catalog (ACC) framework into AgentGateway by making AgentGateway's **own runtime decisions** observable to governance systems through **capability_id** lookups. Every observable event in AgentGateway is mapped to an **(action, resource)** pair, which is then looked up in the ACC to obtain a stable **capability_id** for governance tracking.
 
-**What Gets Observed**: AgentGateway's own runtime behavior:
-- **Routing Decisions**: Which MCP server AgentGateway routes a request to
-- **Authorization Decisions**: What authorization checks AgentGateway performs and their outcomes
-- **Resource Access**: What resources AgentGateway accesses (files, APIs, databases)
-- **Capability Invocations**: What capabilities AgentGateway exercises during execution
-- **Connection Events**: WebSocket connections, session lifecycle, client interactions
+**What Gets Observed**: AgentGateway's own runtime behavior mapped to capabilities:
+- **MCP Tool Calls**: `tools/call` on `mcp://github/tool/delete_repository` → capability_id
+- **MCP Resources**: `resources/read`, `resources/subscribe` on `mcp-resource:{server}/{uri}` → capability_id
+- **MCP Prompts**: `prompts/get` on `mcp-prompt:{server}/{prompt}` → capability_id
+- **MCP Tasks**: `tasks/get`, `tasks/update`, `tasks/cancel` on `mcp-task:{server}/{task}` → capability_id
+- **LLM Model Access**: `chat`, `embed` on `llm-model:openai/gpt-5-mini` → capability_id
+- **HTTPRoute Access**: HTTP methods on Kubernetes HTTPRoutes → capability_id
+- **Connection Events**: WebSocket connections, session lifecycle → capability_id
+
+**ACC Integration**: AgentGateway loads and caches `acc.yaml` (Authorization Capability Catalog), a Gemara `#CapabilityCatalog` that inventories enterprise capabilities. Each entry contains:
+- **capability_id**: SHA-256 hash of `<group-slug>|<action-slug>|<resource-slug>`
+- **action**: the verb (e.g., `tools/call`, `chat`, `resources/read`)
+- **resource**: the resource type/target (e.g., `mcp-tool:github/delete_repository`, `llm-model:openai/gpt-5`)
+- **risk-tier**: `critical`, `high`, `medium`, `low` (likelihood of misuse)
+- **business-impact**: organization-defined string (e.g., `revenue-critical`, `customer-trust`)
+- **description**, **group**, and other governance metadata
+
+**Capability Lookup Flow**: When AgentGateway makes a decision:
+1. **Identify (action, resource)**: AgentGateway knows action and resource at authorization points
+2. **ACC Lookup**: Query `acc.yaml` for matching capability entry
+3. **If Found**: Attach `capability_id` (SHA-256 hash) to decision event
+4. **If Not Found**: Log unmapped capability, still stream decision with action-resource pair
+
+**Unmapped Capability Handling**: Capabilities not yet in ACC are still observable:
+- Decision outcome (allow/deny/challenge) is always visible
+- Event streams with action-resource but `capability_id: None`
+- Unmapped capabilities logged for governance review
+- Governance team adds unmapped capabilities to ACC over time
 
 **Platform-Level Event Collection**: The design uses Linux-specific adapters to capture AgentGateway's runtime behavior at the operating system level:
 - **Linux**: eBPF, Tetragon, Cilium, auditd for system call tracing, network events, and security audit logs
 
-These adapters observe AgentGateway's own process activity (file access, network calls, process spawns) and translate them into normalized event streams that governance systems can consume.
+These adapters observe AgentGateway's own process activity (file access, network calls, process spawns) and translate them into normalized **(action, resource)** pairs, which are then looked up in ACC for capability_id enrichment.
 
 **Platform Support**: Initial implementation targets Linux only. macOS and Windows adapters are planned for future releases.
 
-**Authorization Context Lifecycle**: The system tracks authorization context metadata for AgentGateway's decisions, including capability identifiers, policy decisions, token identifiers (jti values only—never full JWTs), expiration times, and runtime binding information. Authorization context lifecycle events (created, updated, revoked, expired, completed) provide governance visibility into AgentGateway's authorization decisions.
+**Authorization Context Lifecycle**: The system tracks authorization context metadata for AgentGateway's decisions, including **capability_id** (when mapped), policy decisions, token identifiers (jti values only—never full JWTs), expiration times, and runtime binding information. Authorization context lifecycle events (created, updated, revoked, expired, completed) provide governance visibility into AgentGateway's authorization decisions.
 
-**Real-Time Event Streaming**: The kernel interface streams events in real-time to governance systems. There is no persistent storage or historical query API—governance systems subscribe to event streams and process events as they occur. This creates a live observability layer where governance can monitor AgentGateway's behavior continuously.
+**Real-Time Event Streaming**: The kernel interface streams events in real-time to governance systems. Every event includes the **(action, resource)** pair and **capability_id** (when available). There is no persistent storage or historical query API—governance systems subscribe to event streams and process events as they occur. This creates a live observability layer where governance can monitor AgentGateway's behavior continuously.
 
-This approach transforms AgentGateway from an opaque conversation relay into an observable runtime where every decision AgentGateway makes is visible to governance systems, enabling real-time oversight, compliance monitoring, and anomaly detection.
+This approach transforms AgentGateway from an opaque conversation relay into an observable runtime where every decision AgentGateway makes is visible to governance systems through stable capability identifiers, enabling real-time oversight, compliance monitoring, risk-reward prioritization, and anomaly detection.
 
 ## Architecture
 
@@ -31,8 +53,15 @@ graph TB
     subgraph "AgentGateway Runtime Process"
         WS[WebSocket Handler<br/>Routing & Connection Decisions]
         REPL[REPL Conversation Manager<br/>Conversation Flow Decisions]
-        MCP_CLIENT[MCP Client<br/>Server Selection & Invocation]
+        MCP_CLIENT[MCP Client<br/>tools/call, prompts/get, resources/read, tasks/*]
+        LLM[LLM Router<br/>chat, embed on specific models]
         AUTH[Authorization Layer<br/>Policy & Capability Decisions]
+        ACC_LOADER[ACC Integration<br/>Load & Cache acc.yaml]
+    end
+    
+    subgraph "Authorization Capability Catalog (ACC)"
+        ACC_YAML[acc.yaml<br/>Gemara #CapabilityCatalog<br/>capability_id = SHA-256 of (group-action-resource)]
+        ACC_LOADER -.loads.-> ACC_YAML
     end
     
     subgraph "Linux Platform Event Sources (Observing AgentGateway)"
@@ -48,6 +77,7 @@ graph TB
         WS -.observes.-> EBPF
         REPL -.observes.-> EBPF
         MCP_CLIENT -.observes.-> EBPF
+        LLM -.observes.-> EBPF
         AUTH -.observes.-> EBPF
         
         EBPF --> LINUX_ADAPTER
@@ -58,17 +88,24 @@ graph TB
     
     subgraph "Kernel Interface Layer"
         ADAPTER_MGR[Adapter Manager<br/>Linux Adapter Lifecycle & Configuration]
-        TRANSLATOR[Event Translation Layer<br/>Linux Events → Decision Events]
-        AUTH_CTX[Authorization Context Tracker<br/>Capability + Policy + Tokens]
+        TRANSLATOR[Event Translation Layer<br/>Linux Events → action, resource pairs]
+        ACC_LOOKUP[ACC Capability Lookup<br/>action, resource → capability_id]
+        UNMAPPED[Unmapped Capability Tracker<br/>Log unmapped action-resource for governance review]
+        AUTH_CTX[Authorization Context Tracker<br/>capability_id + Policy + Tokens]
         STREAM_MGR[Event Stream Manager<br/>Real-Time Event Distribution]
         
         LINUX_ADAPTER --> ADAPTER_MGR
         ADAPTER_MGR --> TRANSLATOR
-        TRANSLATOR --> AUTH_CTX
+        TRANSLATOR --> ACC_LOOKUP
+        ACC_LOOKUP -->|capability_id found| AUTH_CTX
+        ACC_LOOKUP -->|capability_id not found| UNMAPPED
+        UNMAPPED --> AUTH_CTX
         AUTH_CTX --> STREAM_MGR
         
+        ACC_LOADER --> ACC_LOOKUP
         AUTH --> AUTH_CTX
-        MCP_CLIENT --> STREAM_MGR
+        MCP_CLIENT --> TRANSLATOR
+        LLM --> TRANSLATOR
         WS --> STREAM_MGR
     end
     
@@ -78,12 +115,12 @@ graph TB
     end
     
     subgraph "Governance Systems (Observers)"
-        GOV[Governance Oversight<br/>Subscribe to Event Streams]
+        GOV[Governance Oversight<br/>Subscribe to Event Streams<br/>Filter by capability_id, risk-tier, business-impact]
         AUDIT[Audit Systems<br/>Subscribe to Event Streams]
-        MONITOR[Monitoring Dashboards<br/>Subscribe to Event Streams]
+        MONITOR[Monitoring Dashboards<br/>Subscribe to Event Streams<br/>Show unmapped capabilities]
     end
     
-    STREAM_MGR ==>|Real-Time Event Stream| GOV
+    STREAM_MGR ==>|Real-Time Event Stream<br/>with capability_id when mapped| GOV
     STREAM_MGR ==>|Real-Time Event Stream| AUDIT
     STREAM_MGR ==>|Real-Time Event Stream| MONITOR
     
@@ -98,61 +135,124 @@ graph TB
     style STREAM_MGR fill:#f9f,stroke:#333,stroke-width:4px
     style ADAPTER_MGR fill:#9cf,stroke:#333,stroke-width:3px
     style TRANSLATOR fill:#9cf,stroke:#333,stroke-width:3px
+    style ACC_LOOKUP fill:#9cf,stroke:#333,stroke-width:3px
+    style ACC_LOADER fill:#9cf,stroke:#333,stroke-width:3px
     style AUTH_CTX fill:#9cf,stroke:#333,stroke-width:3px
     style MCP_REMOTE fill:#ccc,stroke:#999,stroke-width:2px,stroke-dasharray: 5 5
     style MCP_REMOTE2 fill:#ccc,stroke:#999,stroke-width:2px,stroke-dasharray: 5 5
+    style ACC_YAML fill:#ff9,stroke:#333,stroke-width:3px
 ```
 
 ### Data Flow Direction
 
 **FROM AgentGateway → TO Platform Adapters:**
 
-AgentGateway executes its normal operations (routing, authorization, resource access). Platform adapters passively observe AgentGateway's process behavior:
+AgentGateway executes its normal operations (MCP tool calls, LLM model access, resource operations, task management). Platform adapters passively observe AgentGateway's process behavior:
 - System calls (file access, network connections, process spawns)
 - Security-relevant events (authentication attempts, authorization checks)
 - Authorization context lifecycle (created, updated, revoked, expired, completed)
 - Runtime binding information
 
-**FROM Platform Adapters → TO Kernel Interface:**
+**FROM Platform Adapters → TO Event Translation Layer:**
 
-Platform adapters translate raw OS events into normalized decision events:
-- **Routing Decision Event**: "AgentGateway routed request to MCP server X"
-- **Authorization Decision Event**: "AgentGateway checked capability Y, result: ALLOW"
-- **Resource Access Event**: "AgentGateway accessed resource /workspace/file.txt with action Read"
-- **Connection Event**: "AgentGateway accepted WebSocket connection from client Z"
-- **Capability Invocation Event**: "AgentGateway invoked capability approve:invoice"
+Platform adapters translate raw OS events into normalized **(action, resource)** pairs:
+- **MCP Tool Call Event**: `tools/call` + `mcp://github/tool/delete_repository`
+- **LLM Model Event**: `chat` + `llm-model:openai/gpt-5-mini`
+- **MCP Resource Event**: `resources/read` + `mcp-resource:inventory/prod`
+- **MCP Task Event**: `tasks/update` + `mcp-task:github/task-123`
+- **HTTPRoute Event**: `POST` + `k8s://namespace/HTTPRoute/payments`
+- **Connection Event**: `connect` + `gateway://prod/agent-listener`
 
-**FROM Kernel Interface → TO Governance Systems:**
+**FROM Event Translation → TO ACC Capability Lookup:**
+
+The **(action, resource)** pair is looked up in the loaded `acc.yaml` catalog:
+- **If Capability Found**: Retrieve `capability_id` (SHA-256 hash), `risk-tier`, `business-impact`, and other governance metadata
+- **If Capability Not Found**: Mark as unmapped, log the (action, resource) pair for governance review, continue with decision event creation
+
+**FROM ACC Lookup → TO Authorization Context Tracker:**
+
+Create enriched decision event with:
+- **capability_id** (when mapped to ACC entry)
+- **action** and **resource** (always present)
+- **decision** (allow/deny/challenge - always present)
+- **unmapped_capability** flag (true if not in ACC)
+- **policy_store_id**, **policy_store_version**
+- **token identifiers** (jti values only)
+
+**FROM Authorization Context → TO Governance Systems:**
 
 Kernel interface streams events in real-time to subscribed governance systems:
-- **Decision Streams**: Live feed of routing, authorization, and resource access decisions
+- **Capability Streams**: Live feed of capability exercises with capability_id, risk-tier, business-impact
+- **Decision Streams**: Authorization decisions (allow/deny/challenge) for mapped and unmapped capabilities
+- **Unmapped Capability Streams**: New (action, resource) pairs not yet in ACC for governance review
 - **Authorization Context Streams**: Lifecycle events for authorization contexts
 - **Connection Streams**: WebSocket connections and session events
-- **Capability Streams**: Capability invocations and outcomes
 
 **Key Principles:**
 - The kernel interface is a **one-way observability stream**
 - Adapters observe AgentGateway's own process behavior passively
+- **All events are mapped to (action, resource) pairs** before ACC lookup
+- **capability_id is optional** - unmapped capabilities still stream with decision outcomes
 - Governance systems consume event streams in real-time
 - Governance systems do not push events or control execution
 - **Remote MCP servers are NOT observable**—only AgentGateway's decision to route to them
 - No persistent storage of events—streams only
 - Authorization context metadata is tracked but authorization enforcement is optional
-- Clear separation between event collection (adapters), normalization (translator), and streaming (governance)
+- Clear separation between event collection (adapters), normalization (translator), ACC lookup, and streaming (governance)
 
 ### Architecture Components
 
-The architecture introduces a **Linux-based event collection system** with adapters that observe AgentGateway's own runtime behavior, normalize decision events, and stream them to governance systems in real-time:
+The architecture introduces a **Linux-based event collection system** with adapters that observe AgentGateway's own runtime behavior, normalize to **(action, resource)** pairs, perform **ACC capability_id lookups**, and stream enriched events to governance systems in real-time:
 
-1. **WebSocket Handler** - Existing component whose routing and connection decisions become observable
+1. **WebSocket Handler** - Existing component whose routing and connection decisions become observable as capabilities
 2. **REPL Conversation Manager** - Existing component whose conversation flow decisions become observable
-3. **MCP Client** - Existing component whose server selection and invocation decisions become observable
-4. **Authorization Layer** - Existing component whose policy and capability decisions become observable
-5. **Adapter Manager** (NEW) - Manages lifecycle and configuration of Linux event adapters observing AgentGateway
-6. **Event Translation Layer** (NEW) - Translates Linux-specific events (syscalls, eBPF events, network events, auditd logs) into normalized decision events
-7. **Authorization Context Tracker** (NEW) - Tracks authorization context metadata (capability ID, policy ID, authorization decisions, token jti values, expiration) for AgentGateway's decisions
-8. **Event Stream Manager** (NEW) - Streams decision events in real-time to subscribed governance systems
-9. **GovOps Resource Tree** - Tracks resources that AgentGateway accesses and exposes resource access patterns to governance systems
+3. **MCP Client** - Existing component that performs MCP tool calls, resource operations, prompt fetching, and task management - each becomes an observable capability
+4. **LLM Router** - Existing component that routes chat, embed, and other LLM requests to specific models - each becomes an observable capability
+5. **Authorization Layer** - Existing component whose policy and authorization decisions become observable
+6. **ACC Integration** (NEW) - Loads and caches `acc.yaml` (Authorization Capability Catalog), provides (action, resource) → capability_id lookups
+7. **Adapter Manager** (NEW) - Manages lifecycle and configuration of Linux event adapters observing AgentGateway
+8. **Event Translation Layer** (NEW) - Translates Linux-specific events (syscalls, eBPF events, network events, auditd logs) into normalized **(action, resource)** pairs
+9. **ACC Capability Lookup** (NEW) - Queries ACC for capability_id matching (action, resource), tracks unmapped capabilities
+10. **Unmapped Capability Tracker** (NEW) - Logs (action, resource) pairs not found in ACC for governance review
+11. **Authorization Context Tracker** (NEW) - Tracks authorization context metadata (capability_id when available, action, resource, policy, decision, tokens)
+12. **Event Stream Manager** (NEW) - Streams enriched decision events in real-time to subscribed governance systems
+13. **GovOps Resource Tree** - Tracks resources that AgentGateway accesses and exposes resource access patterns to governance systems
+
+**ACC Integration Component** (Loads acc.yaml):
+- Loads Authorization Capability Catalog from `acc.yaml` (Gemara `#CapabilityCatalog` with Authorization Capability Profile)
+- Caches capability entries: capability_id (SHA-256), action, resource, risk-tier, business-impact, description, group
+- Provides fast lookup: (action, resource) → capability_id
+- Reloads catalog when file changes
+- Reports catalog version to governance systems
+
+**Event Translation Layer** (Creates action-resource pairs):
+- Receives Linux-specific events from adapter (filtered to AgentGateway's process)
+- Translates syscalls into (action, resource) pairs (e.g., open() → `read` + `/workspace/file.txt`)
+- Translates network events into (action, resource) pairs (e.g., connect() → `tools/call` + `mcp://github/tool/create_issue`)
+- Translates MCP operations into (action, resource) pairs:
+  - `tools/call` + `mcp://github/tool/delete_repository`
+  - `prompts/get` + `mcp-prompt:github/deploy-guide`
+  - `resources/read` + `mcp-resource:inventory/prod`
+  - `resources/subscribe` + `mcp-resource:inventory/prod`
+  - `tasks/get`, `tasks/update`, `tasks/cancel` + `mcp-task:github/task-123`
+- Translates LLM operations into (action, resource) pairs:
+  - `chat` + `llm-model:openai/gpt-5-mini`
+  - `embed` + `llm-model:openai/text-embedding-3`
+- Translates HTTPRoute operations: HTTP method + Kubernetes HTTPRoute
+- Passes (action, resource) to ACC Capability Lookup
+
+**ACC Capability Lookup Component**:
+- Receives (action, resource) pair from Event Translation Layer
+- Queries loaded ACC cache for matching capability entry
+- **If Found**: Returns capability_id, risk-tier, business-impact, and other governance metadata
+- **If Not Found**: Returns None, forwards (action, resource) to Unmapped Capability Tracker
+- Does NOT block event streaming - decision events flow regardless of ACC mapping
+
+**Unmapped Capability Tracker Component**:
+- Logs (action, resource) pairs that have no ACC entry
+- Aggregates unmapped capabilities over time windows
+- Periodically reports unmapped capability candidates to governance systems
+- Provides input for ACC governance review: which new capabilities should be added to `acc.yaml`
 
 **Linux Event Adapter** (Observes AgentGateway's OS-level behavior):
 - Integrates with eBPF, Tetragon, Cilium, auditd to capture AgentGateway's system calls, security events, network activity, and audit logs
@@ -161,7 +261,7 @@ The architecture introduces a **Linux-based event collection system** with adapt
 - **Passive Observation**: Observe AgentGateway's process behavior without interfering
 - **Event Collection**: Subscribe to Linux-specific event streams (eBPF programs, Tetragon, Cilium, auditd) filtered to AgentGateway's process
 - **Event Filtering**: Filter events by type, resource pattern to reduce noise
-- **Event Translation**: Map Linux events to decision events (syscall → "AgentGateway accessed resource", network → "AgentGateway connected to MCP server")
+- **Event Translation**: Map Linux events to (action, resource) pairs for ACC lookup
 - **Authorization Context Extraction**: Extract authorization metadata from AgentGateway's runtime when available
 - **Real-Time Streaming**: Forward events immediately to governance systems with minimal buffering
 - **Health Monitoring**: Report adapter health status to governance systems
@@ -173,7 +273,7 @@ The architecture introduces a **Linux-based event collection system** with adapt
 
 ## Sequence Diagrams
 
-### Platform Event Collection and Translation Flow
+### Platform Event Collection with ACC Lookup Flow
 
 ```mermaid
 sequenceDiagram
@@ -181,97 +281,273 @@ sequenceDiagram
     participant OS as Operating System<br/>(Platform Events)
     participant Adapter as Linux Event Adapter<br/>(Observes AGW)
     participant Translator as Event Translator
+    participant ACC as ACC Capability Lookup<br/>(acc.yaml cache)
+    participant Unmapped as Unmapped Tracker
     participant AuthCtx as Authorization Context Tracker
     participant Stream as Event Stream Manager
     participant GovSys as Governance System
     
-    Note over AGW: AgentGateway accesses file<br/>(syscall: open)
-    AGW->>OS: syscall: open("/workspace/file.txt", READ)
-    OS->>Adapter: event: SYSCALL_OPEN(pid=AGW, path="/workspace/file.txt", mode=READ)
+    Note over AGW: AgentGateway calls MCP tool<br/>(syscall: connect to MCP server)
+    AGW->>OS: syscall: connect("mcp-server-github", "tools/call:delete_repository")
+    OS->>Adapter: event: SYSCALL_CONNECT(pid=AGW, action=tools/call, resource=github/delete_repository)
     
     Adapter->>Adapter: filter_event(event) → keep (is AgentGateway process)
-    Adapter->>Translator: translate_to_decision_event(platform_event)
+    Adapter->>Translator: translate_to_action_resource(platform_event)
     
-    Note over Translator: Map syscall to decision event
-    Translator->>Translator: map_syscall_to_decision(open, READ)<br/>→ ResourceAccessDecision
-    Translator->>Translator: extract_resource_path(path)<br/>→ /workspace/file.txt
+    Note over Translator: Map syscall to (action, resource)
+    Translator->>Translator: extract_action_resource()<br/>→ (tools/call, mcp://github/tool/delete_repository)
     
-    Translator->>AuthCtx: lookup_auth_context(pid=AGW)
-    AuthCtx-->>Translator: AuthorizationContext (if available)
+    Translator->>ACC: lookup_capability_id(action="tools/call", resource="mcp://github/tool/delete_repository")
     
-    Translator-->>Stream: decision_event(ResourceAccessDecision, resource, auth_ctx)
+    alt Capability found in acc.yaml
+        ACC-->>Translator: capability_id=3c6e0df..., risk-tier=critical, business-impact=revenue-critical
+        Translator->>AuthCtx: create_decision_event(action, resource, capability_id, metadata)
+    else Capability not in acc.yaml
+        ACC-->>Translator: capability_id=None, unmapped=true
+        Translator->>Unmapped: log_unmapped_capability(action, resource)
+        Unmapped-->>GovSys: notify: unmapped capability for governance review
+        Translator->>AuthCtx: create_decision_event(action, resource, capability_id=None, unmapped=true)
+    end
     
-    Note over Stream: Stream event to governance
-    Stream->>GovSys: event_stream → ResourceAccessDecision(path="/workspace/file.txt", action=Read, source=AgentGateway)
+    AuthCtx->>AuthCtx: lookup_auth_context(pid=AGW)<br/>attach policy, decision, tokens
     
-    Note over GovSys: Governance observes<br/>AgentGateway's decision in real-time
+    AuthCtx-->>Stream: decision_event(action, resource, capability_id, decision, policy)
+    
+    Note over Stream: Stream event to governance<br/>with capability_id when available
+    Stream->>GovSys: event_stream → DecisionEvent(action=tools/call, resource=mcp://github/tool/delete_repository,<br/>capability_id=3c6e0df..., decision=allow, risk-tier=critical)
+    
+    Note over GovSys: Governance observes AgentGateway's decision<br/>in real-time, enriched with ACC metadata
 ```
 
-### Authorization Context Lifecycle Tracking
-
-```mermaid
-sequenceDiagram
-    participant AGW as AgentGateway<br/>(Authorization Layer)
-    participant AuthCtx as Authorization Context Tracker
-    participant Stream as Event Stream Manager
-    participant GovSys as Governance System
-    
-    Note over AGW: AgentGateway performs authorization check
-    AGW->>AuthCtx: create_auth_context(capability_id, policy_id, decision=ALLOW, tokens)
-    AuthCtx->>AuthCtx: store_context(ctx_id, metadata)<br/>→ capability, policy, token jti, expiration
-    AuthCtx->>Stream: stream_event(AUTH_CONTEXT_CREATED, ctx_id, metadata)
-    Stream->>GovSys: event_stream → AuthContextCreated(ctx_id, capability, policy, decision)
-    
-    Note over AGW: AgentGateway performs operations with context
-    AGW->>AGW: perform_operation_with_context(ctx_id)
-    
-    Note over AGW: Authorization context expires
-    AGW->>AuthCtx: expire_auth_context(ctx_id)
-    AuthCtx->>AuthCtx: mark_expired(ctx_id)
-    AuthCtx->>Stream: stream_event(AUTH_CONTEXT_EXPIRED, ctx_id)
-    Stream->>GovSys: event_stream → AuthContextExpired(ctx_id)
-    
-    Note over GovSys: Governance observes authorization lifecycle in real-time
-```
-
-### AgentGateway Routing Decision Observability
+### MCP Tool Call with ACC Enrichment
 
 ```mermaid
 sequenceDiagram
     participant Client as CLI Client
-    participant AGW as AgentGateway<br/>(Routing Logic)
+    participant AGW as AgentGateway<br/>(MCP Client)
+    participant ACC as ACC Lookup
     participant Stream as Event Stream Manager
     participant MCP as Remote MCP Server<br/>(NOT OBSERVABLE)
     participant GovSys as Governance System
     
-    Client->>AGW: WebSocket: Execute capability X
+    Client->>AGW: WebSocket: Execute MCP tool (github/delete_repository)
     
-    Note over AGW: AgentGateway decides routing
-    AGW->>AGW: select_mcp_server(capability) → server_id="mcp-123"
-    AGW->>Stream: stream_decision_event(ROUTING_DECISION, capability, server_id, timestamp)
-    Stream->>GovSys: event_stream → RoutingDecision(capability=X, target="mcp-123", source=AgentGateway)
+    Note over AGW: AgentGateway decides to call tool
+    AGW->>AGW: action = tools/call<br/>resource = mcp://github/tool/delete_repository
+    AGW->>ACC: lookup_capability_id(tools/call, mcp://github/tool/delete_repository)
+    ACC-->>AGW: capability_id=3c6e0df..., risk-tier=critical
+    
+    AGW->>Stream: stream_decision_event(action, resource, capability_id, decision=allow, timestamp)
+    Stream->>GovSys: event_stream → DecisionEvent(capability_id=3c6e0df..., action=tools/call,<br/>resource=mcp://github/tool/delete_repository, decision=allow, risk-tier=critical)
     
     Note over AGW: AgentGateway invokes MCP server
-    AGW->>MCP: MCP request to server mcp-123
+    AGW->>MCP: MCP request: tools/call delete_repository
     
     Note over MCP: MCP server processes internally<br/>(THIS IS NOT OBSERVABLE)
     
     MCP-->>AGW: MCP response
     
-    Note over AGW: AgentGateway decision complete
-    AGW->>Stream: stream_decision_event(ROUTING_COMPLETE, capability, result, duration)
-    Stream->>GovSys: event_stream → RoutingComplete(capability=X, result=success, duration=250ms)
+    Note over AGW: Capability execution complete
+    AGW->>Stream: stream_completion_event(capability_id, result, duration)
+    Stream->>GovSys: event_stream → CapabilityComplete(capability_id=3c6e0df..., result=success, duration=250ms)
     
     AGW-->>Client: Response to client
     
-    Note over GovSys: Governance observes AgentGateway's routing decision,<br/>NOT what MCP server did internally
+    Note over GovSys: Governance observes AgentGateway's capability exercise<br/>with ACC-enriched metadata (risk-tier, business-impact)
+```
+
+### Unmapped Capability Discovery Flow
+
+```mermaid
+sequenceDiagram
+    participant AGW as AgentGateway<br/>(LLM Router)
+    participant Translator as Event Translator
+    participant ACC as ACC Lookup
+    participant Unmapped as Unmapped Tracker
+    participant Stream as Event Stream Manager
+    participant GovSys as Governance System
+    
+    Note over AGW: AgentGateway routes LLM request<br/>to new model not in ACC
+    AGW->>AGW: action = chat<br/>resource = llm-model:anthropic/claude-opus-4
+    
+    AGW->>Translator: observed_event(action=chat, resource=llm-model:anthropic/claude-opus-4)
+    Translator->>ACC: lookup_capability_id(chat, llm-model:anthropic/claude-opus-4)
+    
+    Note over ACC: Capability not found in acc.yaml
+    ACC-->>Translator: capability_id=None, unmapped=true
+    
+    Translator->>Unmapped: log_unmapped_capability(action=chat, resource=llm-model:anthropic/claude-opus-4)
+    Unmapped->>Unmapped: aggregate_unmapped_capabilities()<br/>count occurrences, first seen, last seen
+    
+    Note over Translator: Decision event still created<br/>with action-resource but no capability_id
+    Translator->>Stream: decision_event(action=chat, resource=llm-model:anthropic/claude-opus-4,<br/>capability_id=None, unmapped=true, decision=allow)
+    
+    Stream->>GovSys: event_stream → DecisionEvent(action=chat, resource=llm-model:anthropic/claude-opus-4,<br/>unmapped=true, decision=allow)
+    
+    Note over Unmapped: Periodic report of unmapped capabilities
+    Unmapped->>GovSys: unmapped_capability_report → [(chat, llm-model:anthropic/claude-opus-4, count=47, first_seen=...)]
+    
+    Note over GovSys: Governance reviews unmapped capabilities<br/>adds new entries to acc.yaml
 ```
 
 ## Components and Interfaces
 
-### Component 1: Event Stream Manager
+### Component 1: ACC Integration
 
-**Purpose**: Stream AgentGateway's decision events in real-time to subscribed governance systems
+**Purpose**: Load and cache the Authorization Capability Catalog (acc.yaml) to enable capability_id lookups
+
+**Interface**:
+```pascal
+INTERFACE ACCIntegration
+  // ACC Loading and Caching
+  PROCEDURE load_acc_catalog(path: FilePath): Result
+  PROCEDURE reload_acc_catalog(): Result
+  PROCEDURE get_catalog_version(): String
+  
+  // Capability Lookup (PRIMARY)
+  PROCEDURE lookup_capability_id(action: String, resource: String): Option<CapabilityEntry>
+  PROCEDURE list_all_capabilities(): [CapabilityEntry]
+  
+  // Cache Management
+  PROCEDURE get_cache_stats(): CacheStats
+  PROCEDURE clear_cache(): Result
+END INTERFACE
+
+STRUCTURE CapabilityEntry
+  capability_id: CapabilityID         // SHA-256 hash of group|action|resource
+  action: String                      // e.g., "tools/call", "chat", "resources/read"
+  resource: String                    // e.g., "mcp://github/tool/delete_repository"
+  risk_tier: RiskTier                 // critical, high, medium, low
+  business_impact: Option<String>     // revenue-critical, customer-trust, etc.
+  data_sensitivity: Option<DataSensitivity>  // restricted, confidential, internal, public
+  geography: Option<String>
+  org_unit: Option<String>
+  description: String
+  group: String
+END STRUCTURE
+
+ENUM RiskTier
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+END ENUM
+
+ENUM DataSensitivity
+  RESTRICTED
+  CONFIDENTIAL
+  INTERNAL
+  PUBLIC
+END ENUM
+
+TYPE CapabilityID = String            // SHA-256 hex digest
+```
+
+**Responsibilities**:
+- Load acc.yaml (Gemara `#CapabilityCatalog`) at startup
+- Cache all capability entries for fast lookup
+- Provide (action, resource) → CapabilityEntry lookup
+- Reload catalog when file changes
+- Report catalog version to governance systems
+- Return None for capabilities not in ACC (unmapped)
+- Track cache hits and misses for observability
+
+### Component 2: ACC Capability Lookup
+
+**Purpose**: Query loaded ACC for capability_id matching observed (action, resource) pairs
+
+**Interface**:
+```pascal
+INTERFACE ACCCapabilityLookup
+  // Primary Lookup Flow
+  PROCEDURE lookup(action: String, resource: String): LookupResult
+  PROCEDURE normalize_action_resource(action: String, resource: String): NormalizedPair
+  
+  // Lookup Statistics
+  PROCEDURE get_lookup_stats(): LookupStats
+  PROCEDURE get_hit_rate(): Float
+END INTERFACE
+
+STRUCTURE LookupResult
+  VARIANT Found(entry: CapabilityEntry)
+  VARIANT NotFound(action: String, resource: String)
+END STRUCTURE
+
+STRUCTURE NormalizedPair
+  action: String
+  resource: String
+END STRUCTURE
+
+STRUCTURE LookupStats
+  total_lookups: Integer
+  cache_hits: Integer
+  cache_misses: Integer
+  unmapped_count: Integer
+END STRUCTURE
+```
+
+**Responsibilities**:
+- Receive (action, resource) pairs from Event Translation Layer
+- Normalize action and resource strings for consistent matching
+- Query ACC cache for matching capability entry
+- Return CapabilityEntry with capability_id, risk-tier, business-impact when found
+- Return NotFound variant for unmapped capabilities
+- Track lookup statistics (hits, misses, unmapped count)
+- Do NOT block event streaming - forward to next component regardless of lookup result
+
+### Component 3: Unmapped Capability Tracker
+
+**Purpose**: Log and aggregate (action, resource) pairs not found in ACC for governance review
+
+**Interface**:
+```pascal
+INTERFACE UnmappedCapabilityTracker
+  // Unmapped Capability Logging
+  PROCEDURE log_unmapped(action: String, resource: String, timestamp: Timestamp): Result
+  PROCEDURE aggregate_unmapped(time_window: TimeWindow): [UnmappedCapability]
+  
+  // Reporting
+  PROCEDURE generate_unmapped_report(time_window: TimeWindow): UnmappedReport
+  PROCEDURE stream_unmapped_to_governance(): Result
+END INTERFACE
+
+STRUCTURE UnmappedCapability
+  action: String
+  resource: String
+  occurrence_count: Integer
+  first_seen: Timestamp
+  last_seen: Timestamp
+  sample_decisions: [Decision]        // Sample allow/deny/challenge outcomes
+END STRUCTURE
+
+STRUCTURE UnmappedReport
+  time_window: TimeWindow
+  total_unmapped_capabilities: Integer
+  capabilities: [UnmappedCapability]
+  recommended_acc_additions: [CapabilityCandidate]
+END STRUCTURE
+
+STRUCTURE CapabilityCandidate
+  action: String
+  resource: String
+  suggested_capability_id: CapabilityID  // SHA-256 of generated group|action|resource
+  suggested_risk_tier: RiskTier          // Inferred from decision patterns
+  occurrence_count: Integer
+END STRUCTURE
+```
+
+**Responsibilities**:
+- Receive unmapped (action, resource) pairs from ACC Capability Lookup
+- Log each unmapped occurrence with timestamp
+- Aggregate unmapped capabilities over time windows
+- Track occurrence counts, first seen, last seen
+- Periodically report unmapped capabilities to governance systems
+- Generate capability candidates with suggested metadata for ACC addition
+- Provide input for governance workflow: which capabilities to add to acc.yaml
+
+### Component 4: Event Stream Manager
+
+**Purpose**: Stream AgentGateway's decision events in real-time to subscribed governance systems, with ACC enrichment when available
 
 **Interface**:
 ```pascal
@@ -282,9 +558,10 @@ INTERFACE EventStreamManager
   PROCEDURE list_active_subscriptions(): [SubscriptionInfo]
   
   // Event Publishing (from AgentGateway internal components)
-  PROCEDURE publish_routing_decision(target_server: ServerID, capability: CapabilityID, timestamp: Timestamp): Result
-  PROCEDURE publish_authorization_decision(capability: CapabilityID, policy: PolicyID, decision: Decision, timestamp: Timestamp): Result
-  PROCEDURE publish_resource_access(resource: ResourcePath, action: Action, timestamp: Timestamp): Result
+  PROCEDURE publish_capability_event(action: String, resource: String, capability_id: Option<CapabilityID>,
+                                      decision: Decision, timestamp: Timestamp): Result
+  PROCEDURE publish_unmapped_capability_event(action: String, resource: String, decision: Decision): Result
+  PROCEDURE publish_authorization_context_event(event_type: ContextLifecycleEvent, context: AuthorizationContext): Result
   PROCEDURE publish_connection_event(event_type: ConnectionEventType, client_info: ClientInfo, timestamp: Timestamp): Result
   
   // Stream Management
@@ -293,55 +570,61 @@ INTERFACE EventStreamManager
 END INTERFACE
 
 STRUCTURE StreamFilter
-  event_types: Option<[EventType]>       // Filter by event type
-  resource_patterns: Option<[String]>    // Filter by resource pattern
-  capability_ids: Option<[CapabilityID]> // Filter by capability
-  time_window: Option<TimeWindow>        // Filter by time window
+  capability_ids: Option<[CapabilityID]>     // Filter by specific capabilities
+  actions: Option<[String]>                  // Filter by action type
+  resource_patterns: Option<[String]>        // Filter by resource pattern
+  risk_tiers: Option<[RiskTier]>             // Filter by risk tier (from ACC)
+  business_impacts: Option<[String]>         // Filter by business impact
+  include_unmapped: Option<Boolean>          // Include unmapped capabilities
+  time_window: Option<TimeWindow>
 END STRUCTURE
-
-ENUM EventType
-  ROUTING_DECISION
-  AUTHORIZATION_DECISION
-  RESOURCE_ACCESS
-  CONNECTION_EVENT
-  AUTH_CONTEXT_LIFECYCLE
-END ENUM
 
 TYPE EventCallback = PROCEDURE(event: DecisionEvent): Unit
 ```
 
 **Responsibilities**:
-- Accept event publications from AgentGateway's internal components (routing, authorization, resource access)
+- Accept event publications from AgentGateway's internal components
 - Stream events in real-time to subscribed governance systems
-- Support filtering at subscription time to reduce bandwidth
+- Support filtering by capability_id, action, resource, risk-tier, business-impact, unmapped flag
 - Handle backpressure from slow governance subscribers
 - Track active subscriptions and their health
 - Provide stream health monitoring for governance systems
 - No persistent storage—events are streamed only
+- Include ACC metadata (risk-tier, business-impact) in streamed events when capability_id is mapped
 
-### Component 2: Event Translation Layer
+### Component 5: Event Translation Layer
 
-**Purpose**: Translate Linux-specific events (syscalls, eBPF events, network events, auditd logs) into normalized decision events about AgentGateway's behavior
+**Purpose**: Translate Linux-specific events (syscalls, eBPF events, network events, auditd logs) into normalized **(action, resource)** pairs
 
 **Interface**:
 ```pascal
 INTERFACE EventTranslator
   // Event Translation (from Linux Event Adapter - PRIMARY)
-  PROCEDURE translate_syscall_event(event: SyscallEvent): Option<DecisionEvent>
-  PROCEDURE translate_network_event(event: NetworkEvent): Option<DecisionEvent>
-  PROCEDURE translate_security_event(event: SecurityEvent): Option<DecisionEvent>
-  PROCEDURE translate_ebpf_event(event: EBPFEvent): Option<DecisionEvent>
-  PROCEDURE translate_auditd_event(event: AuditdEvent): Option<DecisionEvent>
+  PROCEDURE translate_syscall_event(event: SyscallEvent): Option<ActionResourcePair>
+  PROCEDURE translate_network_event(event: NetworkEvent): Option<ActionResourcePair>
+  PROCEDURE translate_security_event(event: SecurityEvent): Option<ActionResourcePair>
+  PROCEDURE translate_ebpf_event(event: EBPFEvent): Option<ActionResourcePair>
+  PROCEDURE translate_auditd_event(event: AuditdEvent): Option<ActionResourcePair>
   
-  // Decision Event Types
-  PROCEDURE create_routing_decision_event(source: EventSource, target: ServerID, capability: CapabilityID): DecisionEvent
-  PROCEDURE create_resource_access_event(source: EventSource, resource: ResourcePath, action: Action): DecisionEvent
-  PROCEDURE create_authorization_event(source: EventSource, capability: CapabilityID, decision: Decision): DecisionEvent
+  // MCP-Specific Translation
+  PROCEDURE translate_mcp_tool_call(server: String, tool: String): ActionResourcePair
+  PROCEDURE translate_mcp_resource_access(server: String, uri: String, mcp_action: String): ActionResourcePair
+  PROCEDURE translate_mcp_prompt(server: String, prompt: String): ActionResourcePair
+  PROCEDURE translate_mcp_task(server: String, task: String, mcp_action: String): ActionResourcePair
+  
+  // LLM-Specific Translation
+  PROCEDURE translate_llm_request(provider: String, model: String, operation: String): ActionResourcePair
   
   // Translation Configuration
   PROCEDURE configure_translation_rules(rules: [TranslationRule]): Result
   PROCEDURE get_translation_stats(): TranslationStats
 END INTERFACE
+
+STRUCTURE ActionResourcePair
+  action: String              // Normalized action verb
+  resource: String            // Normalized resource identifier
+  source_event_type: String   // For diagnostics
+END STRUCTURE
 
 STRUCTURE SyscallEvent
   pid: ProcessID
@@ -351,48 +634,29 @@ STRUCTURE SyscallEvent
   return_value: Integer
 END STRUCTURE
 
-STRUCTURE EBPFEvent
+STRUCTURE NetworkEvent
   pid: ProcessID
-  event_type: String              // eBPF event type
-  data: JSON                      // eBPF program-specific data
+  event_type: String              // connect, accept, send, recv
+  remote_address: String
+  protocol: String
   timestamp: Timestamp
 END STRUCTURE
-
-STRUCTURE AuditdEvent
-  pid: ProcessID
-  audit_type: String              // auditd event type
-  record: JSON                    // Audit record data
-  timestamp: Timestamp
-END STRUCTURE
-
-STRUCTURE DecisionEvent
-  event_type: EventType
-  source: EventSource               // Always AgentGateway
-  decision_data: JSON               // Type-specific decision data
-  timestamp: Timestamp
-  auth_context: Option<AuthorizationContext>
-END STRUCTURE
-
-STRUCTURE EventSource
-  source_type: SourceType           // Always AGENT_GATEWAY
-  process_id: ProcessID
-  hostname: String
-END STRUCTURE
-
-ENUM SourceType
-  AGENT_GATEWAY                     // Only AgentGateway events
-END ENUM
 ```
 
 **Responsibilities**:
 - Receive Linux-specific events from adapter (filtered to AgentGateway's process)
-- Translate syscalls into decision events (e.g., open() → ResourceAccessDecision)
-- Translate network events into decision events (e.g., connect() → RoutingDecision)
-- Translate eBPF events from Tetragon and Cilium into decision events
-- Translate auditd security events into authorization decision events
-- Extract authorization context from events when available
+- Translate syscalls into (action, resource) pairs
+- Translate network events into (action, resource) pairs
+- Translate MCP operations into (action, resource) pairs:
+  - tools/call + mcp://server/tool/name
+  - prompts/get + mcp-prompt:server/prompt-name
+  - resources/read, resources/subscribe + mcp-resource:server/uri
+  - tasks/get, tasks/update, tasks/cancel + mcp-task:server/task-id
+- Translate LLM operations into (action, resource) pairs:
+  - chat, embed, generate + llm-model:provider/model-name
+- Translate HTTPRoute operations: HTTP method + k8s://namespace/HTTPRoute/name
+- Pass (action, resource) pairs to ACC Capability Lookup
 - Filter out irrelevant events
-- Normalize event formats for governance consumption
 - Track translation metrics for observability
 
 ### Component 3: Resource Tree
