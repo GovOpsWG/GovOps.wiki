@@ -60,7 +60,7 @@ graph TB
     end
     
     subgraph "Authorization Capability Catalog (ACC)"
-        ACC_YAML[acc.yaml<br/>Gemara #CapabilityCatalog<br/>capability_id = SHA-256 of (group-action-resource)]
+        ACC_YAML[acc.yaml<br/>Gemara #CapabilityCatalog<br/>capability_id = SHA-256 hash]
         ACC_LOADER -.loads.-> ACC_YAML
     end
     
