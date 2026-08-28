@@ -1410,106 +1410,155 @@ END ENUM
 
 ## Implementation Roadmap
 
-### Phase 1: Core Event Streaming Infrastructure (Weeks 1-2)
+**Note**: This roadmap describes a minimal viable demo focusing on MCP tool call observability with eBPF on Linux. Full production implementation (multi-adapter support, comprehensive error handling, performance optimization, WebSocket streaming) would require additional 8-12 weeks.
+
+### Demo Scope Limitations
+
+**Included in Demo**:
+- eBPF adapter for Linux only
+- MCP tool call observability only (tools/call events)
+- Mock ACC integration with 5-10 hardcoded capability entries (in-memory)
+- Simple JSON output to stdout or file (no WebSocket streaming)
+- Basic error logging
+- Single-threaded event processing
+
+**Excluded from Demo** (Future Work):
+- Tetragon, Cilium, auditd integration
+- macOS and Windows adapters
+- File operations, network operations, process execution observability
+- Full ACC YAML loading and catalog management
+- WebSocket-based governance system integration
+- Production-grade performance optimization
+- Comprehensive error handling and resilience
+- Authorization context tracking
+- Resource tree tracking
+- Event filtering and subscription management
+- Backpressure handling for slow consumers
+
+### Phase 1: Core Data Models and Simple Event Stream (Week 1)
 
 **Deliverables**:
-- Define Rust traits for `EventStreamManager`, `EventTranslator`, `AuthorizationContextTracker`
-- Implement event stream manager with subscription management and real-time delivery
-- Create authorization context tracker with lifecycle event streaming
-- Implement resource tree for AgentGateway's resource access tracking
-- Add observability instrumentation (metrics, tracing) for governance monitoring
+- Define Rust structs for `DecisionEvent`, `ActionResourcePair`, `CapabilityEntry`
+- Implement simple event stream that outputs JSON to stdout or file
+- Create mock ACC with 5-10 hardcoded capability entries for MCP tool calls:
+  - `tools/call` + `mcp://github/tool/create_issue` → capability_id, risk-tier
+  - `tools/call` + `mcp://github/tool/delete_repository` → capability_id, risk-tier
+  - `tools/call` + `mcp://slack/tool/send_message` → capability_id, risk-tier
+  - (add 2-7 more examples)
+- Implement ACC lookup function: `lookup_capability_id(action, resource) → Option<CapabilityEntry>`
+- Basic logging infrastructure
 
-**Testing**: Unit tests for each component with 80% code coverage
+**Testing**: Unit tests for data models and ACC lookup with hardcoded entries
 
-### Phase 2: Linux Event Adapter Foundation (Weeks 3-4)
+### Phase 2: eBPF Adapter for MCP Tool Calls (Week 2)
 
 **Deliverables**:
-- Implement adapter manager for lifecycle and configuration
-- Create Linux event adapter (eBPF integration, filter to AgentGateway's PID)
+- Implement basic eBPF probe to capture AgentGateway's network syscalls (connect, sendto)
+- Filter eBPF events to AgentGateway process only (by PID)
+- Parse MCP tool call information from syscall parameters (server name, tool name)
+- Create event translator: Linux syscall → `(action="tools/call", resource="mcp://server/tool/name")`
+- Wire eBPF events to event translator
+- Basic adapter health monitoring (adapter running/stopped)
+
+**Testing**: Integration tests with eBPF capturing real MCP tool calls from AgentGateway
+
+**Dependencies**: `libbpf` or `aya` (Rust eBPF library)
+
+### Phase 3: ACC Integration and Enrichment (Week 3)
+
+**Deliverables**:
+- Wire event translator output to ACC lookup
+- Enrich decision events with capability_id, risk-tier, business-impact from ACC
+- Handle unmapped capabilities: log (action, resource) pairs not in mock ACC
+- Add unmapped capability counter and logging
+- Create enriched JSON output format:
+  ```json
+  {
+    "event_id": "uuid",
+    "timestamp": "ISO8601",
+    "action": "tools/call",
+    "resource": "mcp://github/tool/delete_repository",
+    "capability_id": "3c6e0df...",
+    "risk_tier": "critical",
+    "business_impact": "revenue-critical",
+    "decision": "allow"
+  }
+  ```
+- Output enriched events to stdout or file (JSON Lines format)
+
+**Testing**: End-to-end tests with mock ACC lookup, verify enrichment, test unmapped capability handling
+
+### Phase 4: End-to-End Demo and Documentation (Week 4)
+
+**Deliverables**:
+- End-to-end demo script:
+  1. Start eBPF adapter (attach to AgentGateway PID)
+  2. Trigger MCP tool call from AgentGateway (e.g., github/create_issue)
+  3. Capture eBPF event
+  4. Translate to (action, resource) pair
+  5. Lookup capability_id in mock ACC
+  6. Output enriched JSON event to stdout/file
+- Demo video or walkthrough showing:
+  - AgentGateway making MCP tool call
+  - Real-time JSON output with capability_id and risk-tier
+  - Unmapped capability detection
+- Basic documentation:
+  - Setup instructions (eBPF requirements, running adapter)
+  - Mock ACC capability entries
+  - Output format specification
+  - Demo walkthrough
+- Clean shutdown and error handling for demo stability
+
+**Testing**: Full demo run-through, verify JSON output correctness, test with 3-5 different MCP tool calls
+
+**Demo Success Criteria**:
+- eBPF successfully captures MCP tool calls from AgentGateway
+- ACC lookup correctly maps known tool calls to capability_id
+- JSON output includes action, resource, capability_id, risk-tier
+- Unmapped capabilities are logged
+- Demo runs reliably for 10+ consecutive tool calls
+
+### Future Production Implementation (Post-Demo, 8-12 weeks)
+
+**Phase 5: Multi-Adapter Support**:
 - Integrate Tetragon SDK for security observability
 - Integrate Cilium SDK for network event monitoring
 - Integrate auditd for security audit logs
-- Implement event translation layer for Linux events → decision events
+- Add macOS Endpoint Security Framework adapter
+- Add Windows ETW and Security API adapters
 
-**Testing**: Integration tests with real Linux adapters, verify AgentGateway-only filtering
+**Phase 6: Comprehensive Event Types**:
+- File operations observability (read, write, delete)
+- Network operations observability (connect, accept, send, recv)
+- Process execution observability (spawn, exec, fork)
+- LLM model access observability
+- HTTPRoute access observability
+- Authorization context lifecycle tracking
 
-**Note**: macOS (Endpoint Security Framework) and Windows (ETW, Windows Security APIs) adapters are planned for future releases.
+**Phase 7: Full ACC Implementation**:
+- Load ACC from YAML file (Gemara `#CapabilityCatalog`)
+- ACC catalog versioning and reload
+- Cache management and optimization
+- Comprehensive capability coverage
 
-### Phase 3: Decision Event Translation (Weeks 5-6)
+**Phase 8: Governance Integration**:
+- WebSocket-based event streaming to governance systems
+- Subscription management (subscribe, filter, unsubscribe)
+- Real-time event delivery with filtering
+- Backpressure handling for slow subscribers
+- Multiple concurrent governance system support
 
-**Deliverables**:
-- Implement syscall → resource access decision translation
-- Implement network event → routing decision translation
-- Implement auditd security event → authorization decision translation
-- Implement eBPF event (Tetragon, Cilium) → decision event translation
-- Add authorization context extraction from Linux platform events
-- Build decision event normalization and enrichment
+**Phase 9: Performance and Resilience**:
+- Event batching for high throughput
+- Efficient serialization (Protocol Buffers, MessagePack)
+- Adapter failure recovery with exponential backoff
+- Comprehensive error handling
+- Load testing and optimization
+- Production monitoring and alerting
 
-**Testing**: Unit tests for translation logic, integration tests with real Linux platform events
-
-### Phase 4: AgentGateway Integration (Weeks 7-8)
-
-**Deliverables**:
-- Modify WebSocket handler to:
-  - Accept governance subscriber connections for event streaming
-  - Inject event stream manager into session context for governance clients
-  - Publish connection events (connect, disconnect) to event stream
-- Modify REPL conversation manager to:
-  - Publish routing decision events when selecting MCP servers
-  - Integrate with event stream manager
-- Modify MCP client to:
-  - Publish routing decision events when invoking MCP servers
-  - Track routing outcomes for governance observability
-- Add comprehensive logging for all decision events
-
-**Testing**: End-to-end tests from AgentGateway decision to governance subscriber receiving event
-
-### Phase 5: Governance Observability APIs (Weeks 9-10)
-
-**Deliverables**:
-- Implement governance subscription APIs (subscribe, filter, unsubscribe)
-- Build WebSocket-based event streaming to governance clients
-- Add real-time event delivery with filtering
-- Implement backpressure handling for slow subscribers
-- Add subscription health monitoring
-- Build governance observability dashboards (example implementations)
-
-**Testing**: Governance-focused tests, event delivery verification, performance tests for streaming
-
-### Phase 6: Authorization Integration (Weeks 11-12)
-
-**Deliverables**:
-- Integrate authorization layer with context tracker
-- Implement authorization decision event publication
-- Add authorization context lifecycle event streaming
-- Implement token privacy (only jti values, never full JWTs)
-- Add capability and policy metadata to authorization events
-- Build authorization observability for governance
-
-**Testing**: Authorization decision observability tests, context lifecycle verification, token privacy verification
-
-### Phase 7: Performance Optimization (Weeks 13-14)
-
-**Deliverables**:
-- Optimize event stream manager for high throughput
-- Add efficient event serialization and deserialization
-- Optimize Linux adapter filtering and translation
-- Add event batching for high-volume scenarios
-- Implement efficient resource tree lookups
-- Optimize authorization context lookups
-
-**Testing**: Load testing with governance subscribers, benchmark suite, performance regression tests
-
-### Phase 8: Production Readiness (Weeks 15-16)
-
-**Deliverables**:
-- Comprehensive documentation (API docs for governance systems, Linux adapter configuration guide, governance observability guide)
-- Monitoring and alerting integration for governance oversight
-- Linux adapter health monitoring and watchdog process
-- Production deployment scripts
-- Rollback procedures
-- Security hardening and event integrity verification for governance systems
-
-**Testing**: Chaos testing, Linux adapter failure drills, production smoke tests with governance observation
-
-**Future Work**: macOS and Windows adapter implementation for cross-platform support.
+**Phase 10: Production Readiness**:
+- Comprehensive documentation
+- Security hardening
+- Event integrity verification
+- Deployment automation
+- Chaos testing and failure drills
