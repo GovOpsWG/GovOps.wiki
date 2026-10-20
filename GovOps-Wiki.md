@@ -2,4 +2,4 @@ The GovOps Wiki is a workspace for exploring ideas before they become proposals 
 
 Pages can be rough, incomplete, or reflect competing views. Content here does not imply working group consensus. When an idea is ready, submit it to the official docs through the contribution process.
 
-<img width="1734" height="907" alt="pigeons-sketch-govops" src="https://github.com/user-attachments/assets/94668906-1998-42df-ade0-0160b878fa3d" />
+<img alt="pigeons-sketch-govops" src="https://github.com/user-attachments/assets/94668906-1998-42df-ade0-0160b878fa3d" />
