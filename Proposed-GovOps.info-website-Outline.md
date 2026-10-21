@@ -2,19 +2,7 @@
 Standards
 ├── Overview 
 ├── Authorization Capability Catalog (ACC)
-│   ├── Capability model and identifiers
-│   ├── Authorization Capability Profile
-│   ├── Business context and ownership
-│   ├── Capability-to-control mappings
-│   └── Catalog format and examples
-├── GovOps TRACE Evidence Profile
-│   ├── Record structure and types
-│   ├── Producer identity and signatures
-│   ├── Execution identifiers and correlation
-│   ├── Parent references and producer chains
-│   ├── Decision, invocation, and result bindings
-│   └── Collector-derived assessments
-└── Conformance and validation examples
+└── GovOps TRACE Profile (GTP)
 
 Metrics
 ├── Overview 
