@@ -16,9 +16,24 @@ Standards
 │   └── Collector-derived assessments
 └── Conformance and validation examples
 
+Metrics
+├── Overview 
+├── Approved Metrics
+│   └── None
+├── Proposed Metrics
+│   ├── Percent Asymmetric Credentials (PAC)
+│   ├── Autonomy Dividend (AD)
+│   ├── Governed Spend Coverage (GSC) 
+│   └── Mean Time to Update Policy (MTUP)
+└── Metric development
+    ├── Definition template
+    └── Acceptance process and criteria 
+
 Architecture
 ├── Overview 
-│   ├── Principles
+│   ├── Core Principles
+│   ├── Supporting Principles
+│   ├── Actors
 │   └── Layers
 ├── Evidence flow
 │   ├── Reference architecture
@@ -52,21 +67,6 @@ Architecture
 │   ├── Operational observability
 │   └── Findings, response, and governance decisions
 └── Adoption and worked examples
-    ├── Deployment patterns
-    ├── Incremental instrumentation
-    ├── Agentic workloads
-    └── Financial and healthcare scenarios
+    └── Deployment scenarios
 
-Metrics
-├── Overview 
-├── Approved Metrics
-│   └── None
-├── Proposed Metrics
-│   ├── Percent Asymmetric Credentials (PAC)
-│   ├── Autonomy Dividend (AD)
-│   ├── Governed Spend Coverage (GSC) 
-│   └── Mean Time to Update Policy (MTUP)
-└── Metric development
-    ├── Definition template
-    └── Acceptance process and criteria 
 ```
