@@ -5,6 +5,7 @@ Standards
 │   ├── Capability model and identifiers
 │   ├── Authorization Capability Profile
 │   ├── Business context and ownership
+│   ├── Capability-to-control mappings
 │   └── Catalog format and examples
 ├── GovOps TRACE Evidence Profile
 │   ├── Record structure and types
@@ -13,15 +14,12 @@ Standards
 │   ├── Parent references and producer chains
 │   ├── Decision, invocation, and result bindings
 │   └── Collector-derived assessments
-├── Capability-to-control mappings
 └── Conformance and validation examples
 
 Architecture
 ├── Overview 
 │   ├── Principles
-│   ├── Layers
-│   ├── Governance and Runtime planes
-│   └── Roles and responsibilities
+│   └── Layers
 ├── Evidence flow
 │   ├── Reference architecture
 │   ├── Producers and trust boundaries
