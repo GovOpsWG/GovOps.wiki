@@ -1,6 +1,6 @@
 ```
 Standards
-├── Overview and deliverable status
+├── Overview 
 ├── Authorization Capability Catalog (ACC)
 │   ├── Capability model and identifiers
 │   ├── Authorization Capability Profile
@@ -17,9 +17,9 @@ Standards
 └── Conformance and validation examples
 
 Architecture
-├── Overview and deliverable status
-│   ├── Problem, scope, and principles
-│   ├── Relationship to Beyond Zero
+├── Overview 
+│   ├── Principles
+│   ├── Layers
 │   ├── Governance and Runtime planes
 │   └── Roles and responsibilities
 ├── Evidence flow
@@ -60,7 +60,7 @@ Architecture
     └── Financial and healthcare scenarios
 
 Metrics
-├── Overview and deliverable status
+├── Overview 
 ├── Approved Metrics
 │   └── None
 ├── Proposed Metrics
