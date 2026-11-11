@@ -2,7 +2,7 @@
 
 *How Gemara, complyctl, Ampel, and OSCAL Compass can connect organizational policy to technical evidence.*
 
-How does a Gemara capability record connect to compliance policies? And what tools can help preserve the provenance of the evidence behind a compliance assessment? To connect these dots, we need to understand the relationships between the documents, the software evaluators, and the evidence they produce.
+How does a GovOps capability record connect to compliance policies? And what tools can help preserve the provenance of the evidence behind a compliance assessment? To connect these dots, we need to understand the relationships between the documents, the software evaluators, and the evidence they produce.
 
 ## What is a “Capability”?
 
