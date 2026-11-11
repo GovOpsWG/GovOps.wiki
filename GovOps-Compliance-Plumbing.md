@@ -77,7 +77,7 @@ The Gemara architecture connects these layers deliberately. Someone must establi
 
 ## Where the open-source projects fit
 
-The good news is that there are open source tooling for compliance. The projects have complementary responsibilities. The bad news is, that it's a little confusing how these tools fit together. 
+So how do we get from Gemara Capabilities to compliance reports? Good news--there is open source tooling for compliance. The bad news is, although the projects have complementary responsibilities, it's a little confusing how these tools fit together. 
 
 | Project | Role in the architecture | Practical use |
 | --- | --- | --- |
