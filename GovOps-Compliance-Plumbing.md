@@ -43,11 +43,9 @@ One detail from our discussion remains worth clarifying with the project: indivi
 
 ## “Policy” at different layers
 
-In our conversation, Gemara policy was described as “a clearly-scoped set of rules based on an organization's Risk Appetite.” Its policy document captures organizational concerns such as responsibility, accountability, applicability, imported controls, and assessment plans.
+From Gemara's perspective, policy is “a clearly-scoped set of rules based on an organization's Risk Appetite.” Its policy document captures organizational concerns such as responsibility, accountability, applicability, imported controls, and assessment plans.
 
 For example, our payment policy could name Treasury as responsible, the CFO as accountable, the Payment Service as in scope, and an on-demand assessment for the authorized-approvers requirement.
-
-An executable authorization policy serves another purpose. A Cedar policy can decide whether a particular request to approve a particular payment is allowed, given the request's principal, action, resource, and context.
 
 The architecture must connect these layers deliberately. Someone must establish that the executable authorization rules implement the intended control, that the evaluator tests the relevant requirement, and that the resulting evidence covers the system and period under assessment.
 
