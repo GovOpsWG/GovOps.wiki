@@ -73,7 +73,7 @@ From Gemara's perspective, policy is “a clearly-scoped set of rules based on a
 
 For example, a payment policy could name Treasury as responsible, the CFO as accountable, the Payment Service as in scope, and an on-demand assessment for the authorized-approvers requirement.
 
-The architecture connects these layers deliberately. Someone must establish that the executable authorization rules implement the intended control, that the evaluator tests the relevant requirement, and that the resulting evidence covers the system and period under assessment.
+The Gemara architecture connects these layers deliberately. Someone must establish that the executable authorization rules implement the intended control, that the evaluator tests the relevant requirement, and that the resulting evidence covers the system and period under assessment.
 
 ## Where the open-source projects fit
 
