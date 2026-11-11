@@ -12,7 +12,7 @@ In the GovOps Authorization Capability Catalog (ACC), a capability represents an
 
 ## The policy to capability chain in compliance lingo
 
-<img alt="Policy, controls, threats, and capabilities" src="https://github.com/user-attachments/assets/40acfae9-6efc-4631-851e-cd446bf83a5f" />
+<img alt="Policy, controls, threats, and capabilities" src="https://github.com/user-attachments/assets/a402324d-0a8f-4f6e-9fc1-964422ce6cbc" />
 
 A [Gemara policy](https://gemara.openssf.org/schema/policy.html) can import control catalogs. Individual [controls](https://gemara.openssf.org/schema/controlcatalog.html) can reference threats, and [threats](https://gemara.openssf.org/schema/threatcatalog.html) reference capabilities. Read in the other direction, the same relationships help us trace a system capability back to the organizational policies concerned with its risks.
 
