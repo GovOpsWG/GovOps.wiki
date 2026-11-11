@@ -84,8 +84,8 @@ The projects have complementary responsibilities, with an important naming disti
 | [Gemara](https://gemara.openssf.org/) | Logical model, schemas, and SDKs for GRC artifacts | Describe policies, controls, threats, capabilities, and their relationships |
 | [complyctl](https://github.com/complytime/complyctl) | Compliance workflow runtime | Retrieve Gemara policy content, dispatch evaluations through providers, and produce reports |
 | [Ampel](https://github.com/policylabs/ampel) | Evidence-oriented policy evaluation | Evaluate checks over attestations and produce results that can themselves be attested |
-| [Compliance Trestle](https://github.com/oscal-compass/compliance-trestle) | OSCAL authoring and management CLI and SDK | Maintain structured compliance documents through reviewable Git workflows |
-| [OSCAL Compass](https://oscal-compass.dev/) | Umbrella ecosystem including Trestle, Agile Authoring, and Compliance to Policy (C2P) | Support authoring, engine integration, and normalization of compliance results |
+| [Compass](https://oscal-compass.dev/) | Umbrella for OSCAL ecosystem tools including Trestle, Agile Authoring, and Compliance to Policy (C2P) | Support authoring, engine integration, and normalization of compliance results |
+| [Trestle](https://github.com/oscal-compass/compliance-trestle) | OSCAL authoring and management CLI and SDK | Maintain structured compliance documents through reviewable Git workflows |
 
 `complyctl` documents providers for engines including Ampel, OpenSCAP, and OPA. Its current workflow retrieves Gemara policies from OCI registries and supports outputs including Gemara EvaluationLog, OSCAL, SARIF, and Markdown. This provides a concrete connection between policy content, evaluators, and reports.
 
