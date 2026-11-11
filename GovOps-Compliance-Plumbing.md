@@ -16,7 +16,43 @@ In the GovOps Authorization Capability Catalog (ACC), a capability represents an
 
 A [Gemara policy](https://gemara.openssf.org/schema/policy.html) can import control catalogs. Individual [controls](https://gemara.openssf.org/schema/controlcatalog.html) can reference threats, and [threats](https://gemara.openssf.org/schema/threatcatalog.html) reference capabilities. 
 
-Below is a sample Gemara YAML snippet for a threat which illustrates a threat-to-capability reference:
+First let's look at a sample Gemara Policy (not to be confused with an authorization policy, e.g. Cedar policy)!
+
+```
+title: Payment Approval Policy
+
+metadata:
+  id: payment-approval
+  version: "1.0.0"
+
+contacts:
+  responsible:
+    - name: Treasury Team
+  accountable:
+    - name: CFO
+
+scope:
+  in:
+    technologies:
+      - Payment Service
+
+imports:
+  catalogs:
+    - reference-id: treasury-controls
+
+adherence:
+  assessment-plans:
+    - id: assess-payment-approval
+      requirement-id: authorized-approvers-only
+      frequency: on-demand
+      evaluation-methods:
+        - type: Behavioral
+          executor:
+            id: treasury-checker
+            type: Software
+```
+
+Now let's look at a sample Gemara Threat, which illustrates a threat-to-capability reference:
 
 ```yaml
 # Illustrative excerpt from a threat catalog, not a complete document.
