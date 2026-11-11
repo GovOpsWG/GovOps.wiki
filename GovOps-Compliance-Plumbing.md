@@ -87,7 +87,7 @@ So how do we get from Gemara Capabilities to compliance reports? Good news--ther
 | [Compass](https://oscal-compass.dev/) | Umbrella for OSCAL ecosystem tools including Trestle, Agile Authoring, and Compliance to Policy (C2P) | Support authoring, engine integration, and normalization of compliance results |
 | [Trestle](https://github.com/oscal-compass/compliance-trestle) | OSCAL authoring and management CLI and SDK | Maintain structured compliance documents through reviewable Git workflows |
 
-`complyctl` documents providers for engines including Ampel, OpenSCAP, and OPA. Its current workflow retrieves Gemara policies from OCI registries and supports outputs including Gemara EvaluationLog, OSCAL, SARIF, and Markdown. This provides a concrete connection between policy content, evaluators, and reports.
+`complyctl` coordinates compliance assessments: it retrieves Gemara policy documents, delegates technical checks to provider plugins, and collects their results into reports. Each provider evaluates a particular kind of input. `complyctl` can invoke OPA through a plugin that uses Conftest to evaluate configuration files against Rego rules. For example, a rule could flag Kubernetes workloads configured to run privileged containers, and the plugin would return that finding to `complyctl` for inclusion in the compliance report.
 
 Ampel evaluates policy checks over evidence such as attestations. Its policy frame is JSON or HJSON, with CEL evaluation supported today. YAML alone is not an interoperability contract: Gemara YAML, an Ampel policy, and an OSCAL document each have their own semantics and schema.
 
