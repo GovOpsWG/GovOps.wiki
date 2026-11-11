@@ -2,23 +2,23 @@
 
 *How Gemara, complyctl, Ampel, and OSCAL Compass can connect organizational policy to technical evidence.*
 
-How does a Gemara capability record connect to compliance policies? And what tools are available to maintain the cryptographic chain of custody behind these systems? To connect these dots, we need to first understand the relationships between the documents, the software evaluators, and the evidence they produce.
+How does a Gemara capability record connect to compliance policies? And what tools can help preserve the provenance of the evidence behind a compliance assessment? To connect these dots, we need to understand the relationships between the documents, the software evaluators, and the evidence they produce.
 
-## What is a "Capability"? 
+## What is a “Capability”?
 
-In the GovOps Authorization Capability Catalog (ACC), a capability represents an **action** on a **resource type**. For example, action `POST` on resource_type `https://example.com/api`.
+In the GovOps Authorization Capability Catalog (ACC), a capability represents an **action** on a **resource type**. For example, action `POST` on resource type `https://example.com/api`.
 
-[Gemara's capability model](https://gemara.openssf.org/schema/capabilitycatalog.html) provides a YAML syntax to map capabilities back to policies. The GovOps ACC profile adds some extra claims to a Gemara Capablity entityto record the action, resource_type, risk, business impact, region and other metadata that's helpful for governance. 
+[Gemara’s capability model](https://gemara.openssf.org/schema/capabilitycatalog.html) provides a structured way to describe capabilities and reference them from other governance artifacts. The GovOps ACC profile adds fields to record the action, resource type, risk, business impact, region, and other metadata useful for governance. Relationships among Gemara documents connect those capabilities back to organizational policies.
 
-## The policy to capability chain in compliance lingo
+## The policy-to-capability chain in compliance lingo
 
-<img alt="Policy, controls, threats, and capabilities" src="https://github.com/user-attachments/assets/a402324d-0a8f-4f6e-9fc1-964422ce6cbc" />
+![Policy, controls, threats, and capabilities](https://github.com/user-attachments/assets/a402324d-0a8f-4f6e-9fc1-964422ce6cbc)
 
-A [Gemara policy](https://gemara.openssf.org/schema/policy.html) can import control catalogs. Individual [controls](https://gemara.openssf.org/schema/controlcatalog.html) can reference threats, and [threats](https://gemara.openssf.org/schema/threatcatalog.html) reference capabilities. 
+A [Gemara policy](https://gemara.openssf.org/schema/policy.html) can import control catalogs. Individual [controls](https://gemara.openssf.org/schema/controlcatalog.html) can reference threats, and [threats](https://gemara.openssf.org/schema/threatcatalog.html) can reference capabilities.
 
-First let's look at a sample Gemara Policy (not to be confused with an authorization policy, e.g. Cedar policy)!
+First, let’s look at an illustrative Gemara policy—not to be confused with an executable authorization policy, such as a Cedar policy. This simplified example shows the relationships; it is not a complete, schema-validated document.
 
-```
+```yaml
 title: Payment Approval Policy
 
 metadata:
@@ -52,10 +52,10 @@ adherence:
             type: Software
 ```
 
-Now let's look at a sample Gemara Threat, which illustrates a threat-to-capability reference:
+Now let’s look at an illustrative threat catalog excerpt, showing a threat-to-capability reference:
 
 ```yaml
-# Illustrative excerpt from a threat catalog, not a complete document.
+# Illustrative excerpt, not a complete document.
 threats:
   - id: unauthorized-payment
     title: Unauthorized payment approval
@@ -67,31 +67,37 @@ threats:
           - reference-id: payment-approve
 ```
 
+Together, these references provide a path from organizational policy through controls and threats to the capabilities of the systems being governed.
+
 ## “Policy” at different layers
 
-From Gemara's perspective, policy is “a clearly-scoped set of rules based on an organization's Risk Appetite.” Its policy document captures organizational concerns such as responsibility, accountability, applicability, imported controls, and assessment plans.
+From Gemara’s perspective, policy is “a clearly-scoped set of rules based on an organization’s Risk Appetite.” Its policy document captures organizational concerns such as responsibility, accountability, applicability, imported controls, and assessment plans.
 
 For example, a payment policy could name Treasury as responsible, the CFO as accountable, the Payment Service as in scope, and an on-demand assessment for the authorized-approvers requirement.
 
-The Gemara architecture connects these layers deliberately. Someone must establish that the executable authorization rules implement the intended control, that the evaluator tests the relevant requirement, and that the resulting evidence covers the system and period under assessment.
+An executable authorization policy serves a different purpose: it determines whether a particular action on a resource is permitted. An assessment check then examines whether a system’s configuration, behavior, or evidence satisfies a requirement.
+
+Connecting these layers requires deliberate work. Someone must establish that the authorization rules implement the intended control, that the assessment tests the relevant requirement, and that the resulting evidence covers the system and period under review.
 
 ## Where the open-source projects fit
 
-So how do we get from Gemara Capabilities to compliance reports? Good news--there is open source tooling for compliance. The bad news is, although the projects have complementary responsibilities, it's a little confusing how these tools fit together. 
+So how do we get from Gemara capabilities to compliance reports? Open-source projects provide much of the plumbing, but their responsibilities differ.
 
-| Project | Role in the architecture | Practical use |
+| Tool | Main role | Question it helps answer |
 | --- | --- | --- |
-| [Gemara](https://gemara.openssf.org/) | Logical model, schemas, and SDKs for GRC artifacts | Describe policies, controls, threats, capabilities, and their relationships |
-| [complyctl](https://github.com/complytime/complyctl) | Compliance workflow runtime | Retrieve Gemara policy content, dispatch evaluations through providers, and produce reports |
-| [Ampel](https://github.com/policylabs/ampel) | Evidence-oriented policy evaluation | Evaluate checks over attestations and produce results that can themselves be attested |
-| [Compass](https://oscal-compass.dev/) | Umbrella for OSCAL ecosystem tools including Trestle, Agile Authoring, and Compliance to Policy (C2P) | Support authoring, engine integration, and normalization of compliance results |
-| [Trestle](https://github.com/oscal-compass/compliance-trestle) | OSCAL authoring and management CLI and SDK | Maintain structured compliance documents through reviewable Git workflows |
+| [Gemara](https://gemara.openssf.org/) | Models policies, controls, threats, capabilities, and their relationships | “How does this capability relate to our organizational requirements?” |
+| [OSCAL Trestle](https://github.com/oscal-compass/compliance-trestle) | Authors, validates, and manages OSCAL documents | “How do we represent and maintain our compliance documents?” |
+| [Ampel](https://github.com/policylabs/ampel) | Evaluates attestations against policy checks and can produce attested results | “Does this evidence satisfy these checks?” |
+| [complyctl](https://github.com/complytime/complyctl) | Retrieves policies, coordinates evaluators, and assembles reports | “How do we run the assessment and report its findings?” |
+| [OSCAL Compass](https://oscal-compass.dev/) | Brings together tools for OSCAL authoring, assessment-engine integration, and normalization of results | “How do we connect technical assessment results to structured compliance workflows?” |
 
-`complyctl` coordinates compliance assessments: it retrieves Gemara policy documents, delegates technical checks to provider plugins, and collects their results into reports. Each provider evaluates a particular kind of input. `complyctl` can invoke OPA through a plugin that uses Conftest to evaluate configuration files against Rego rules. For example, a rule could flag Kubernetes workloads configured to run privileged containers, and the plugin would return that finding to `complyctl` for inclusion in the compliance report.
+`complyctl` coordinates compliance assessments: it retrieves Gemara policy documents, delegates technical checks to provider plugins, and collects their results into reports. A provider plugin is an adapter between `complyctl` and an assessment tool. For example, `complyctl` can invoke OPA through a plugin that uses Conftest to evaluate configuration files against Rego rules. A rule could flag Kubernetes workloads configured to run privileged containers, and the plugin would return that finding to `complyctl` for inclusion in the compliance report. The Rego checks are authored separately and mapped to compliance requirements; OPA does not execute the Gemara policy document.
 
-Ampel evaluates policy checks over evidence such as attestations. Its policy frame is JSON or HJSON, with CEL evaluation supported today. YAML alone is not an interoperability contract: Gemara YAML, an Ampel policy, and an OSCAL document each have their own semantics and schema.
+Ampel evaluates checks over evidence such as attestations. Its policy frame uses JSON or HJSON and supports CEL expressions. In a `complyctl` workflow, the relationship is straightforward: `complyctl` invokes its Ampel provider plugin, Ampel evaluates the evidence, and the results return to `complyctl` for reporting. Ampel supplies the evaluation engine; `complyctl` supplies the surrounding assessment workflow.
 
-Within OSCAL Compass, Trestle helps teams author, validate, and maintain OSCAL artifacts. C2P addresses integrations with policy validation or enforcement engines and normalization of their results. Its documented integrations should be distinguished from any additional adapters we propose to build.
+Within OSCAL Compass, Trestle helps teams author, validate, and maintain OSCAL artifacts. Another component, Compliance to Policy (C2P), provides integrations with policy validation or enforcement engines and normalizes their results. These integrations can connect technical findings to compliance workflows, but any additional GovOps adapters would still need to be implemented.
+
+The document formats also serve different purposes. Gemara YAML describes governance artifacts and their relationships. An Ampel policy defines checks over evidence. OSCAL represents structured compliance information. Sharing a serialization format does not make two documents interchangeable, and converting formats does not establish that their meanings align.
 
 ## OSCAL provides an interchange boundary
 
@@ -99,14 +105,18 @@ Within OSCAL Compass, Trestle helps teams author, validate, and maintain OSCAL a
 
 This makes OSCAL useful at the boundary between technical assessment workflows and compliance systems. A receiving GRC platform can ingest supported OSCAL artifacts and use established mappings to relate results to framework obligations.
 
-The mappings still require engineering and review. A Gemara capability catalog does not automatically become an OSCAL assessment result. A passing technical check does not automatically establish compliance with SOC 2 or the EU AI Act. Teams must define the applicable obligations, map requirements, preserve evidence references, and identify the limits of each assessment.
+Those mappings require engineering and review. A Gemara capability catalog does not automatically become an OSCAL assessment result. A passing technical check does not automatically establish compliance with SOC 2 or the EU AI Act. Teams must define the applicable obligations, map requirements, preserve evidence references, and identify the limits of each assessment.
 
 ## The GovOps integration work
 
-For the proposed GovOps TRACE integration, runtime records would correlate authorization decisions, attempted invocations, and observed effects with the ACC through `capability_id`. An adapter would need to turn those records into a report. 
+For the proposed GovOps TRACE integration, runtime records would correlate authorization decisions, attempted invocations, and observed effects with the ACC through `capability_id`.
 
-Finally, export the assessment into the receiving compliance workflow while preserving requirement identifiers, catalog versions, evaluator versions, target scope, timestamps, and evidence provenance. Missing or stale evidence should remain visible as an assessment limitation.
+An assessment adapter would use those records to evaluate a defined requirement. For example, it could check whether each observed payment approval has a corresponding authorization decision and invocation record. The adapter would report missing records, denied decisions followed by execution, or other conditions relevant to the assessment. Linking the result to compliance obligations would require following the ACC’s documented relationships to threats, controls, and policies.
 
-Governors—boards and executives accountable for organizational risk need to know where controls are supported by current evidence and where investment or an explicit risk decision is required. This architecture can make those questions traceable to the capabilities of the systems they govern.
+The assessment could then be exported into the receiving compliance workflow while preserving requirement identifiers, catalog versions, evaluator versions, target scope, timestamps, and evidence provenance. Missing or stale evidence should remain visible as an assessment limitation.
 
-No time like the present! Start with one capability, one threat, one control, one assessment, and one traceable result that a compliance team can inspect.
+Preserving a cryptographic chain of custody requires more than producing a report. The integration must retain signed source records or durable references to them, record verification results, and make transformations traceable back to their inputs. An OSCAL export is a way to represent assessment information; the supporting evidence and its verification history still need to remain available.
+
+Governors—boards and executives accountable for organizational risk—need to know where controls are supported by current evidence and where investment or an explicit risk decision is required. This architecture can make those questions traceable to the capabilities of the systems they govern.
+
+Start with one capability, one threat, one control, one assessment, and one traceable result that a compliance team can inspect.
