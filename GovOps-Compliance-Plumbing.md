@@ -6,7 +6,7 @@ How does a Gemara capability record connect to compliance policies? And what too
 
 ## Capability Example
 
-In the GovOps Authorization Capability Catalog (ACC), a capability represents an action on a resource type. For example, action `POST` on resource_type api endpoint `https://example.com/api`.
+In the GovOps Authorization Capability Catalog (ACC), a capability represents an **action** on a **resource type**. For example, action `POST` on resource_type api endpoint `https://example.com/api`.
 
 [Gemara's capability model](https://gemara.openssf.org/schema/capabilitycatalog.html) is broader: it can describe system features, components, or objects. An ACC profile therefore needs to specify how its action and resource type are represented and how their identifiers remain stable.
 
