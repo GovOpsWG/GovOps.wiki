@@ -16,7 +16,7 @@ That definition is a GovOps specialization. [Gemara's capability model](https://
 
 This gives governance a concrete starting point. We can ask who owns payment approval, what business impact misuse could have, which controls address that risk, and what evidence would demonstrate that the controls operate effectively.
 
-## The relationship chain
+## The policy to capability chain in compliance lingo
 
 <img alt="Policy, controls, threats, and capabilities" src="https://github.com/user-attachments/assets/40acfae9-6efc-4631-851e-cd446bf83a5f" />
 
