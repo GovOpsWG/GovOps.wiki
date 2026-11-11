@@ -97,7 +97,7 @@ Ampel evaluates evidence, such as attestations, against executable checks. Gemar
 
 Within OSCAL Compass, Trestle helps teams author, validate, and maintain OSCAL artifacts. Another component, Compliance to Policy (C2P), provides integrations with policy validation or enforcement engines and normalizes their results. These integrations can connect technical findings to compliance workflows, but any additional GovOps adapters would still need to be implemented.
 
-The document formats also serve different purposes. Gemara YAML describes governance artifacts and their relationships. An Ampel policy defines checks over evidence. OSCAL represents structured compliance information. Sharing a serialization format does not make two documents interchangeable, and converting formats does not establish that their meanings align.
+These documents connect different stages of an assessment. Gemara describes the organizational requirements and what must be assessed. Ampel policies define executable checks over the supporting evidence. OSCAL provides structured formats for exchanging control information, assessment plans, and findings with compliance systems. Connecting them requires explicit mappings from each requirement to its checks, evidence, and results; changing the file format alone does not create those relationships.
 
 ## OSCAL provides an interchange boundary
 
