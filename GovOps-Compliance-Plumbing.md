@@ -14,13 +14,9 @@ In the GovOps Authorization Capability Catalog (ACC), a capability represents an
 
 <img alt="Policy, controls, threats, and capabilities" src="https://github.com/user-attachments/assets/a402324d-0a8f-4f6e-9fc1-964422ce6cbc" />
 
-A [Gemara policy](https://gemara.openssf.org/schema/policy.html) can import control catalogs. Individual [controls](https://gemara.openssf.org/schema/controlcatalog.html) can reference threats, and [threats](https://gemara.openssf.org/schema/threatcatalog.html) reference capabilities. Read in the other direction, the same relationships help us trace a system capability back to the organizational policies concerned with its risks.
+A [Gemara policy](https://gemara.openssf.org/schema/policy.html) can import control catalogs. Individual [controls](https://gemara.openssf.org/schema/controlcatalog.html) can reference threats, and [threats](https://gemara.openssf.org/schema/threatcatalog.html) reference capabilities. 
 
-These are references between artifacts. The arrows do not describe the order in which software runs, and a reference does not establish that a control is implemented or effective.
-
-For payment approval, the threat might be an unauthorized actor approving a payment. A control could require approval by an authorized treasury operator. An assessment requirement would state a verifiable condition for that control.
-
-The following fragment illustrates the threat-to-capability reference:
+Below is a sample Gemara YAML snippet for a threat which illustrates a threat-to-capability reference:
 
 ```yaml
 # Illustrative excerpt from a threat catalog, not a complete document.
@@ -34,10 +30,6 @@ threats:
         entries:
           - reference-id: payment-approve
 ```
-
-The catalog identifier and entry identifier together identify the referenced capability. A complete implementation also needs the referenced catalogs, group definitions, metadata, and versioned schemas.
-
-One detail from our discussion remains worth clarifying with the project: individual Gemara capability entries currently require a singular `group` reference; catalog-level `groups` provides the group definitions. Hannah offered to ask the team about the rationale. We should keep that question separate from the broader architecture.
 
 ## “Policy” at different layers
 
