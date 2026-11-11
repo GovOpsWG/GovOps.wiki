@@ -18,11 +18,7 @@ This gives governance a concrete starting point. We can ask who owns payment app
 
 ## The relationship chain
 
-The accompanying diagram shows the relationship we discussed:
-
-**Policy → Control catalog → Threat → Capability**
-
-*Insert the supplied relationship diagram here. Arrow labels: `imports`, `control.threats`, and `threat.capabilities`.*
+<img width="1734" height="907" alt="Policy, controls, threats, and capabilities" src="https://github.com/user-attachments/assets/40acfae9-6efc-4631-851e-cd446bf83a5f" />
 
 A [Gemara policy](https://gemara.openssf.org/schema/policy.html) can import control catalogs. Individual [controls](https://gemara.openssf.org/schema/controlcatalog.html) can reference threats, and [threats](https://gemara.openssf.org/schema/threatcatalog.html) reference capabilities. Read in the other direction, the same relationships help us trace a system capability back to the organizational policies concerned with its risks.
 
