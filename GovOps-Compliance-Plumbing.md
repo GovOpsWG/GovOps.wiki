@@ -77,7 +77,7 @@ The Gemara architecture connects these layers deliberately. Someone must establi
 
 ## Where the open-source projects fit
 
-The projects have complementary responsibilities, with an important naming distinction: Trestle is part of the OSCAL Compass ecosystem.
+The good news is that there is open source tooling for compliance. The projects have complementary responsibilities. The bad news is, that it's a little confusing how these tools fit together. 
 
 | Project | Role in the architecture | Practical use |
 | --- | --- | --- |
