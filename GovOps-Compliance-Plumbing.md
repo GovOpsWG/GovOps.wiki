@@ -83,20 +83,10 @@ The mappings still require engineering and review. A Gemara capability catalog d
 
 ## The GovOps integration work
 
-For GovOps, I would build a small payment-approval example before attempting a broad framework integration.
-
-First, assign a stable capability identifier. Then connect the capability to a threat, the threat to a control, and the control to the applicable organizational policy. Give the control a precise assessment requirement and an accountable owner.
-
-Next, choose an evaluator and define its evidence contract. Does it inspect configuration, exercise a behavioral test, evaluate a signed attestation, or analyze runtime records? What target, policy version, time window, and evidence sources does a passing result cover?
-
-For the proposed GovOps TRACE integration, runtime records would correlate authorization decisions, attempted invocations, and observed effects with the ACC through `capability_id`. An adapter would need to turn those records into the evidence expected by an evaluator. That adapter and its mappings are integration work; the projects described here do not by themselves establish this end-to-end TRACE path.
+For the proposed GovOps TRACE integration, runtime records would correlate authorization decisions, attempted invocations, and observed effects with the ACC through `capability_id`. An adapter would need to turn those records into a report. 
 
 Finally, export the assessment into the receiving compliance workflow while preserving requirement identifiers, catalog versions, evaluator versions, target scope, timestamps, and evidence provenance. Missing or stale evidence should remain visible as an assessment limitation.
 
-Governors—boards and executives accountable for organizational risk—need to know where controls are supported by current evidence and where investment or an explicit risk decision is required. This architecture can make those questions traceable to the capabilities of the systems they govern.
+Governors—boards and executives accountable for organizational risk need to know where controls are supported by current evidence and where investment or an explicit risk decision is required. This architecture can make those questions traceable to the capabilities of the systems they govern.
 
-The next useful deliverable is a working example: one capability, one threat, one control, one assessment, and one traceable result that a compliance team can inspect.
-
----
-
-*Technical references checked November 11, 2026. The payment examples are illustrative. Gemara's policy schema is currently marked experimental; implementations should pin and validate against specific schema versions.*
+No time like the present! Start with one capability, one threat, one control, one assessment, and one traceable result that a compliance team can inspect.
