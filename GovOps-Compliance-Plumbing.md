@@ -4,13 +4,11 @@
 
 How does a Gemara capability record connect to compliance policies? And what tools are available to maintain the cryptographic chain of custody behind these systems? To connect these dots, we need to first understand the relationships between the documents, the software evaluators, and the evidence they produce.
 
-## Capability Example
+## What is a "Capability"? 
 
 In the GovOps Authorization Capability Catalog (ACC), a capability represents an **action** on a **resource type**. For example, action `POST` on resource_type `https://example.com/api`.
 
-[Gemara's capability model](https://gemara.openssf.org/schema/capabilitycatalog.html) is broader: it can describe system features, components, or objects. An ACC profile therefore needs to specify how its action and resource type are represented and how their identifiers remain stable.
-
-This gives governance a concrete starting point. We can ask who owns payment approval, what business impact misuse could have, which controls address that risk, and what evidence would demonstrate that the controls operate effectively.
+[Gemara's capability model](https://gemara.openssf.org/schema/capabilitycatalog.html) provides a YAML syntax to map capabilities back to policies. The GovOps ACC profile adds some extra claims to a Gemara Capablity entity -- to record the action, resource_type, risk, business impact, region and other metadata that's helpful for governance. 
 
 ## The policy to capability chain in compliance lingo
 
