@@ -2,17 +2,13 @@
 
 *How Gemara, complyctl, Ampel, and OSCAL Compass can connect organizational policy to technical evidence.*
 
-I recently had a useful conversation with Hannah Braswell from the Gemara Project about a practical GovOps question: how do we connect the capabilities of our systems to the compliance frameworks our organizations must address?
+How does a Gemara capability record connect to compliance policies? And what tools are available to maintain the cryptographic chain of custody behind these systems? To connect these dots, we need to first understand the relationships between the documents, the software evaluators, and the evidence they produce.
 
-Consider a payment service. It exposes a capability to approve a payment. The organization needs to understand the risks associated with that capability, specify controls, evaluate whether those controls work, and make the results available to people responsible for governance.
+## Capability Example
 
-Free and open-source software is emerging for each part of that work. Understanding the architecture starts with the relationships between the documents, the evaluators, and the evidence they produce.
+In the GovOps Authorization Capability Catalog (ACC), a capability represents an action on a resource type. For example, action `POST` on resource_type api endpoint `https://example.com/api`.
 
-## Start with a concrete capability
-
-In the GovOps Authorization Capability Catalog (ACC), a capability represents an action on a resource type. For example, `approve` on `Payment` might have the stable identifier `payment-approve`.
-
-That definition is a GovOps specialization. [Gemara's capability model](https://gemara.openssf.org/schema/capabilitycatalog.html) is broader: it can describe system features, components, or objects. An ACC profile therefore needs to specify how its action and resource type are represented and how their identifiers remain stable.
+[Gemara's capability model](https://gemara.openssf.org/schema/capabilitycatalog.html) is broader: it can describe system features, components, or objects. An ACC profile therefore needs to specify how its action and resource type are represented and how their identifiers remain stable.
 
 This gives governance a concrete starting point. We can ask who owns payment approval, what business impact misuse could have, which controls address that risk, and what evidence would demonstrate that the controls operate effectively.
 
