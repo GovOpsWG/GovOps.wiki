@@ -1,4 +1,4 @@
-# The Open-Source Plumbing Between Capabilities and Compliance
+# GovOps: From Capabilities to Compliance
 
 *How Gemara, complyctl, Ampel, and OSCAL Compass can connect organizational policy to technical evidence.*
 
