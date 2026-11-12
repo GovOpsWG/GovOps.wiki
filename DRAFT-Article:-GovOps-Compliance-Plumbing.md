@@ -87,9 +87,9 @@ So how do we get from Gemara capabilities to compliance reports? Open-source pro
 | Tool | Main role | Question it helps answer |
 | --- | --- | --- |
 | [Gemara](https://gemara.openssf.org/) | Models policies, controls, threats, capabilities, and their relationships | “How does this capability relate to our organizational requirements?” |
-| [OSCAL Trestle](https://github.com/oscal-compass/compliance-trestle) | Authors, validates, and manages OSCAL documents | “How do we represent and maintain our compliance documents?” |
-| [Ampel](https://github.com/policylabs/ampel) | Evaluates attestations against policy checks and can produce attested results | “Does this evidence satisfy these checks?” |
 | [complyctl](https://github.com/complytime/complyctl) | Retrieves policies, coordinates evaluators, and assembles reports | “How do we run the assessment and report its findings?” |
+| [Ampel](https://github.com/policylabs/ampel) | Evaluates attestations against policy checks and can produce attested results | “Does this evidence satisfy these checks?” |
+| [OSCAL Trestle](https://github.com/oscal-compass/compliance-trestle) | Authors, validates, and manages OSCAL documents | “How do we represent and maintain our compliance documents?” |
 | [OSCAL Compass](https://oscal-compass.dev/) | Brings together tools for OSCAL authoring, assessment-engine integration, and normalization of results | “How do we connect technical assessment results to structured compliance workflows?” |
 
 `complyctl` coordinates compliance assessments: it retrieves Gemara policy documents, delegates technical checks to provider plugins, and collects their results into reports. A provider plugin is an adapter between `complyctl` and an assessment tool. For example, `complyctl` can invoke OPA through a plugin that uses Conftest to evaluate configuration files against Rego rules. A rule could flag Kubernetes workloads configured to run privileged containers, and the plugin would return that finding to `complyctl` for inclusion in the compliance report. The Rego checks are authored separately and mapped to compliance requirements; OPA does not execute the Gemara policy document.
