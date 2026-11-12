@@ -109,7 +109,7 @@ These documents connect different stages of an assessment. Gemara describes the 
 
 ## The GovOps integration work
 
-For the proposed GovOps TRACE integration, runtime records would correlate authorization decisions, attempted invocations, and observed effects with the ACC through `capability_id`.
+For the proposed [GovOps TRACE Profile](https://govops.info/docs/standards/gtp/govops-trace-profile), runtime records would correlate authorization decisions, attempted invocations, and observed effects with the ACC through `capability_id`.
 
 An assessment adapter would use those records to evaluate a defined requirement. For example, it could check whether each observed payment approval has a corresponding authorization decision and invocation record. The adapter would report missing records, denied decisions followed by execution, or other conditions relevant to the assessment. Linking the result to compliance obligations would require following the ACC’s documented relationships to threats, controls, and policies.
 
