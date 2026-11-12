@@ -117,6 +117,6 @@ The assessment could then be exported into the receiving compliance workflow whi
 
 Preserving a cryptographic chain of custody requires more than producing a report. The integration must retain signed source records or durable references to them, record verification results, and make transformations traceable back to their inputs. An OSCAL export is a way to represent assessment information; the supporting evidence and its verification history still need to remain available.
 
-Governors—boards and executives accountable for organizational risk—need to know where controls are supported by current evidence and where investment or an explicit risk decision is required. This architecture can make those questions traceable to the capabilities of the systems they govern.
+Governors—boards and executives accountable for organizational risk—need to know where controls are supported by current evidence. This architecture automates that accountability.
 
-Start with one capability, one threat, one control, one assessment, and one traceable result that a compliance team can inspect.
+Start with one policy, one control, one threat, one capability, and one traceable result that a compliance team can inspect.
