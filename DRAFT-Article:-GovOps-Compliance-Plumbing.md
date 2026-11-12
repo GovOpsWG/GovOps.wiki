@@ -111,7 +111,7 @@ These documents connect different stages of an assessment. Gemara describes the 
 
 For the proposed [GovOps TRACE Profile](https://govops.info/docs/standards/gtp/govops-trace-profile), runtime records would correlate authorization decisions, attempted invocations, and observed effects with the ACC through `capability_id`.
 
-An assessment adapter would use those records to evaluate a defined requirement. For example, it could check whether each observed payment approval has a corresponding authorization decision and invocation record. The adapter would report missing records, denied decisions followed by execution, or other conditions relevant to the assessment. Linking the result to compliance obligations would require following the ACC’s documented relationships to threats, controls, and policies.
+**A proposed GovOps provider plugin for `complyctl` would assess TRACE evidence against defined requirements.** For example, it could check whether each observed payment approval has a corresponding permit decision and invocation record, then return findings—such as missing records or execution following a denial—to `complyctl` for reporting. Each check would be mapped to the requirement it assesses. The records’ `capability_id` would connect the findings to the ACC, whose references link capabilities to threats, controls, and organizational policies. This plugin and its assessment checks would need to be implemented.
 
 The assessment could then be exported into the receiving compliance workflow while preserving requirement identifiers, catalog versions, evaluator versions, target scope, timestamps, and evidence provenance. Missing or stale evidence should remain visible as an assessment limitation.
 
