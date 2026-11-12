@@ -16,7 +16,7 @@ In the GovOps Authorization Capability Catalog (ACC), a capability represents an
 
 A [Gemara policy](https://gemara.openssf.org/schema/policy.html) can import control catalogs. Individual [controls](https://gemara.openssf.org/schema/controlcatalog.html) can reference threats, and [threats](https://gemara.openssf.org/schema/threatcatalog.html) can reference capabilities.
 
-First, let’s look at an illustrative Gemara policy—not to be confused with an executable authorization policy, such as a Cedar policy. This simplified example shows the relationships; it is not a complete, schema-validated document.
+First, let’s look at an illustrative Gemara YAML policy entity. This simplified example shows the relationships; it is not a complete, schema-validated document.
 
 ```yaml
 title: Payment Approval Policy
