@@ -10,6 +10,16 @@ In the GovOps Authorization Capability Catalog (ACC), a capability represents an
 
 [Gemara’s capability model](https://gemara.openssf.org/schema/capabilitycatalog.html) provides a structured way to describe capabilities and reference them from other governance artifacts. The GovOps ACC profile adds extra fields useful for governance like action, resource_type, risk, business impact, region, or custom metadata. Relationships among Gemara entities connect those capabilities back to organizational policies.
 
+## What is a “Policy”?
+
+From Gemara’s perspective, policy is “a clearly-scoped set of rules based on an organization’s Risk Appetite.” Its policy document captures organizational concerns such as responsibility, accountability, applicability, imported controls, and assessment plans.
+
+For example, a payment policy could name Treasury as responsible, the CFO as accountable, the Payment Service as in scope, and an on-demand assessment for the authorized-approvers requirement.
+
+An executable authorization policy serves a different purpose: it determines whether a particular action on a resource is permitted. An assessment check then examines whether a system’s configuration, behavior, or evidence satisfies a requirement.
+
+Connecting these layers takes work. Someone must establish that the authorization rules implement the intended control, that the assessment tests the relevant requirement, and that the resulting evidence covers the system and period under review.
+
 ## The policy-to-capability chain in compliance lingo
 
 ![Policy, controls, threats, and capabilities](https://github.com/user-attachments/assets/a402324d-0a8f-4f6e-9fc1-964422ce6cbc)
@@ -69,15 +79,6 @@ threats:
 
 Together, these references provide a path from organizational policy through controls and threats to the capabilities of the systems being governed.
 
-## “Policy” at different layers
-
-From Gemara’s perspective, policy is “a clearly-scoped set of rules based on an organization’s Risk Appetite.” Its policy document captures organizational concerns such as responsibility, accountability, applicability, imported controls, and assessment plans.
-
-For example, a payment policy could name Treasury as responsible, the CFO as accountable, the Payment Service as in scope, and an on-demand assessment for the authorized-approvers requirement.
-
-An executable authorization policy serves a different purpose: it determines whether a particular action on a resource is permitted. An assessment check then examines whether a system’s configuration, behavior, or evidence satisfies a requirement.
-
-Connecting these layers takes work. Someone must establish that the authorization rules implement the intended control, that the assessment tests the relevant requirement, and that the resulting evidence covers the system and period under review.
 
 ## Where the open-source projects fit
 
