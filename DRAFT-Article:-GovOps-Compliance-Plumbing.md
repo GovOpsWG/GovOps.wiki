@@ -119,4 +119,4 @@ Preserving a cryptographic chain of custody requires more than producing a repor
 
 Governors—boards and executives accountable for organizational risk—need to know that controls are supported by current evidence. This architecture automates that accountability.
 
-Start with one policy, one control, one threat, one capability, and one traceable result that a compliance team can inspect.
+How to begin this journey? Start with one policy, one control, one threat, one capability, and one traceable result that a compliance team can inspect.
