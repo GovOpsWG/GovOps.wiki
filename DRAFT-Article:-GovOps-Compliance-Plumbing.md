@@ -77,7 +77,7 @@ For example, a payment policy could name Treasury as responsible, the CFO as acc
 
 An executable authorization policy serves a different purpose: it determines whether a particular action on a resource is permitted. An assessment check then examines whether a system’s configuration, behavior, or evidence satisfies a requirement.
 
-Connecting these layers requires deliberate work. Someone must establish that the authorization rules implement the intended control, that the assessment tests the relevant requirement, and that the resulting evidence covers the system and period under review.
+Connecting these layers takes work. Someone must establish that the authorization rules implement the intended control, that the assessment tests the relevant requirement, and that the resulting evidence covers the system and period under review.
 
 ## Where the open-source projects fit
 
