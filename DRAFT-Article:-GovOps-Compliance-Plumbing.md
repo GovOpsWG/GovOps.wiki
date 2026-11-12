@@ -79,6 +79,13 @@ threats:
 
 Together, these references provide a path from organizational policy through controls and threats to the capabilities of the systems being governed.
 
+## OSCAL provides an interchange boundary
+
+[OSCAL](https://pages.nist.gov/OSCAL/) is a NIST-led family of machine-readable formats for control-related information. Its models cover catalogs, profiles, implementation descriptions, assessment plans, assessment results, and remediation tracking.
+
+This makes OSCAL useful at the boundary between technical assessment workflows and compliance systems. A receiving GRC platform can ingest supported OSCAL artifacts and use established mappings to relate results to framework obligations.
+
+Those mappings require engineering and review. A Gemara capability catalog does not automatically become an OSCAL assessment result. A passing technical check does not automatically establish compliance with SOC 2 or the EU AI Act. Teams must define the applicable obligations, map requirements, preserve evidence references, and identify the limits of each assessment.
 
 ## Where the open-source projects fit
 
@@ -99,14 +106,6 @@ Ampel evaluates evidence, such as attestations, against executable checks. Gemar
 Within OSCAL Compass, Trestle helps teams author, validate, and maintain OSCAL artifacts. Another component, Compliance to Policy (C2P), provides integrations with policy validation or enforcement engines and normalizes their results. These integrations can connect technical findings to compliance workflows, but any additional GovOps adapters would still need to be implemented.
 
 These documents connect different stages of an assessment. Gemara describes the organizational requirements and what must be assessed. Ampel policies define executable checks over the supporting evidence. OSCAL provides structured formats for exchanging control information, assessment plans, and findings with compliance systems. Connecting them requires explicit mappings from each requirement to its checks, evidence, and results; changing the file format alone does not create those relationships.
-
-## OSCAL provides an interchange boundary
-
-[OSCAL](https://pages.nist.gov/OSCAL/) is a NIST-led family of machine-readable formats for control-related information. Its models cover catalogs, profiles, implementation descriptions, assessment plans, assessment results, and remediation tracking.
-
-This makes OSCAL useful at the boundary between technical assessment workflows and compliance systems. A receiving GRC platform can ingest supported OSCAL artifacts and use established mappings to relate results to framework obligations.
-
-Those mappings require engineering and review. A Gemara capability catalog does not automatically become an OSCAL assessment result. A passing technical check does not automatically establish compliance with SOC 2 or the EU AI Act. Teams must define the applicable obligations, map requirements, preserve evidence references, and identify the limits of each assessment.
 
 ## The GovOps integration work
 
